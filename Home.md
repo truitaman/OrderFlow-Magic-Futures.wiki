@@ -1,6 +1,7 @@
 # 🌊 OrderFlow Magic Futures
 **Entries driven by real market pressure. Not candles. Not RSI. The actual order book.**
-_Read what institutions are doing. Trade alongside them with native derivatives precision._
+*Read what institutions are doing. Trade alongside them with native derivatives precision.*
+
 ---
 
 ## 🔹 1. What is OrderFlow Trading in Futures?
@@ -155,31 +156,137 @@ Slower, higher-conviction entries. 15m candles. Designed for quality setups duri
 
 ---
 
-## 🔹 11. OrderFlow Settings Reference
+## 🔹 11. Editor Settings Reference
 
-### Core OrderFlow & Margin
-- **Enable Orderflow Mode:** Master switch. All entries and rebuys driven by live OB imbalance and tape.
-- **Leverage:** The leverage used for the position.
-- **Liquidation Limit (LL):** Hard stop entries if native Margin Usage hits this %.
-- **Institutional Absorption:** Detect large players defending levels by absorbing sell pressure.
-- **Trap Guard:** Block entries on bull traps and rebuys on bear traps.
-- **Dump Protection:** During confirmed dumps, lower the profit floor so consecutive partial sells keep firing.
+Below are the key parameters configurable directly from the Gunbot GUI editor.
 
-### Rebuy & DCA
-- **Allow Orderflow Re-Buy:** Allow additional entries when holding a bag, if signal confirms.
-- **Re-Buy Below Last Buy (%):** Min % distance before a rebuy is allowed.
-- **Re-Buy Down: Auto Spread:** Compute downward spread automatically from ATR instead of the fixed %.
-- **Re-Buy Above: Only After Partial Sell:** Block upward scaling until the position has taken at least one partial profit.
-- **Max Re-Buys per S/R Level:** Max entries allowed at the same S/R support level. When exhausted, blocked until price reaches the next structural zone.
+### Preset Configuration
+| Parameter | Default | Description |
+|-----------|---------|-------------|
+| **Strategy Preset** | `orderflow_scalp` | Choose a preset profile (`orderflow_scalp` or `orderflow_institutional`). Automatically adjusts internal logic. |
+| **Total Capital (USD)** | `1000` | Total margin capital this pair can use. Preserved across presets. |
+| **Trade Size Per Entry (USD notional)** | `20` | Notional amount used for each individual entry. Actual margin used depends on leverage. |
+| **Compound Profits** | `false` | Automatically adjusts Trade Size after each completed full close by adding/subtracting realized PnL. Hard floor at 25% of base value. |
+| **Warmup Sampling** | `true` | Blocks new Orderflow entries until enough GA calibration samples are collected (default 180 samples). |
 
-### Support & Resistance
-- **S/R Confluence:** Enable multi-timeframe pivot detection and confluence scoring.
-- **S/R Proximity (%):** Max distance from an S/R zone to allow entry.
+### Essential Strategy Settings
+| Parameter | Default | Description |
+|-----------|---------|-------------|
+| **Position Direction** | `long` | Choose `long`, `short`, or `auto` (algorithm decides based on trend). |
+| **Candle Period (min)** | `5` | Timeframe of each candle in minutes. |
+| **Candle Period (long)** | `120` | Long timeframe for trend filter and S/R levels. |
+| **Candle History Length** | `400` | Number of candles to fetch for indicator calculations. |
+| **Ignore Trades Before** | `0` | Timestamp to avoid processing historical trading data. |
+| **Open Positions Enabled** | `true` | Allow or disable opening new positions and increasing existing ones. |
+| **Close Positions Enabled** | `true` | Allow or disable closing positions. |
+| **Stop After Full Close** | `false` | After the position is fully closed, don't open a new one. |
+| **Entry Cooldown (candles)** | `2` | Minimum number of candles to wait between any two entries. |
 
-### Institution Hours
-- **Enable Institution Hours:** Master switch for session gating.
-- **Dead Zone Mode:** What happens outside the active session (`scout` or `block`).
-- **Scout: OF Threshold Multiplier:** In scout mode, buy threshold is multiplied by this value (e.g., 1.4 = 40% stricter).
+### Futures Safety
+| Parameter | Default | Description |
+|-----------|---------|-------------|
+| **Enable Liquidation Guard** | `false` | Emergency-close the entire position if price nears the liquidation price. |
+| **Liquidation Distance (%)** | `50` | Trigger emergency close if price is within this percentage of the liquidation price. |
+| **Keep Minimum Position** | `false` | Always keep a minimum position size after partial closes. |
+| **Keep Min Value (USD notional)** | `0` | Minimum position notional to preserve. |
+
+### Trend Settings
+| Parameter | Default | Description |
+|-----------|---------|-------------|
+| **Enable Trend Shield** | `false` | Block entries when trend signals are against your position direction. |
+| **Trend Engine** | `supertrend` | Select trend engine (currently supported: Wick Magic supertrend). |
+| **SuperTrend Period** | `10` | ATR period used by SuperTrend. |
+| **SuperTrend Multiplier** | `3` | ATR multiplier used by SuperTrend. |
+
+### Profit Taking Settings
+| Parameter | Default | Description |
+|-----------|---------|-------------|
+| **Minimum ROE to Exit (%)** | `0.7` | Minimum ROE% required before any full close is allowed. |
+| **Target ROE (%)** | `1.2` | ROE target before taking profit. Trailing activates here. |
+| **Partial Close Min ROE (%)** | `0.5` | Minimum ROE% required to allow a partial position close. |
+| **Require 1 Red HA Candle to Exit**| `false` | Require HA candle color change confirmation before full close. |
+| **Enable Partial Close** | `true` | Allow reducing position size before full exit when in profit. |
+| **Same Ratio for Closes** | `false` | Partial closes use the same size ratio as entries. |
+
+### Trailing Settings
+| Parameter | Default | Description |
+|-----------|---------|-------------|
+| **Trailing (%)** | `0.5` | Dynamic trailing stop that captures best achievable profit. |
+| **Min Dynamic Trail (%)** | `0.3` | Minimum trailing distance. |
+| **Max Dynamic Trail (%)** | `2` | Maximum trailing distance. |
+| **Minimal Trailing** | `0.2` | Tighter trailing % for high-volatility situations. |
+| **Enable Elastic Trailing** | `true` | Recalculate trailing stop based on volatility, volume and other metrics. |
+
+### Fear & Greed Index (FGI) Settings
+| Parameter | Default | Description |
+|-----------|---------|-------------|
+| **Enable Fear & Greed Index** | `false` | Use FGI to block entries in extreme sentiment. |
+| **FGI Minimum Entry** | `40` | Below this value, new entries are blocked. |
+| **FGI Tight Exit** | `80` | Above this value, tight trailing/exit mode is enabled. |
+| **Enable CMC Fear & Greed** | `false` | Activates CoinMarketCap FGI module (Requires API key). |
+| **Use CMC Scale Trading Limit** | `false` | Dynamically scale `TRADING_LIMIT` using CMC FGI. |
+
+### FGI Mimix Scaling Profile
+| Parameter | Default | Description |
+|-----------|---------|-------------|
+| **Use FGI Mimix Profile** | `false` | Dynamically scales `TRADING_LIMIT` by sentiment: bigger entries in fear, smaller in greed. |
+| **Multiplier: Extreme Fear** | `1.25` | Capital multiplier during Extreme Fear (0-24). |
+| **Multiplier: Fear** | `1.1` | Capital multiplier during Fear (25-44). |
+| **Multiplier: Neutral** | `1.0` | Capital multiplier during Neutral sentiment (45-54). |
+| **Multiplier: Greed** | `0.8` | Capital multiplier during Greed (55-74). |
+| **Multiplier: Extreme Greed**| `0.6` | Capital multiplier during Extreme Greed (75-100). |
+
+### Smart Capital Management
+| Parameter | Default | Description |
+|-----------|---------|-------------|
+| **Enable Hard Stop** | `false` | Closes a portion of the position once capital usage threshold is reached. |
+| **Usage Threshold (%)** | `90` | Percent of capital used to trigger reduction. |
+| **Hard Reduction (%)** | `20` | Portion of position to close when triggered. |
+
+### Limit Orders
+| Parameter | Default | Description |
+|-----------|---------|-------------|
+| **Enable Limit Orders** | `false` | Place limit orders with smart orderbook placement instead of market orders. |
+| **OL Max Price Drift (%)** | `0.2` | Maximum allowed price move before cancelling and re-placing limit order. |
+| **OL Orderbook Depth** | `10` | Number of top orderbook levels to consider for placement. |
+| **OL Time To Live (s)** | `15` | Max seconds a limit order stays open before re-evaluation. |
+
+### Orderflow Mode
+| Parameter | Default | Description |
+|-----------|---------|-------------|
+| **Enable Orderflow Mode** | `true` | Master switch for live OB imbalance and tape analysis. |
+| **Allow Orderflow Re-Entry** | `true` | Allow orderflow to increase position (DCA) if signal confirms. |
+| **Re-Entry DCA Spread (%)** | `0.5` | Required % move against position before DCA allowed. |
+| **Re-Entry DCA: Auto Spread**| `false` | Compute downward spread automatically from ATR. |
+| **Re-Entry DCA: Auto Spread TF**| `period`| Timeframe for automatic DCA spread (`period`, `long`, `daily`). |
+| **Re-Entry Scale Spread (%)**| `0.5` | Allow scaling up into profit (0 to disable). |
+| **Re-Entry Scale: Auto Spread**| `false` | Compute scaling spread automatically from ATR. |
+| **Scale Only After Partial Close**| `true` | Scaling blocked until at least one partial close has occurred. |
+| **Re-Entry: Ignore OF Side** | `false` | Allow re-entry based on price level even if OF disagrees. |
+| **Max Re-Entries per S/R Level**| `1` | Maximum re-entries allowed at the same S/R level. |
+| **Exit: Ignore OF Side** | `false` | Allow exits based on profit targets even if OF disagrees. |
+| **Exit: Extreme Bull Block** | `0.9` | Block long exit if bullish imbalance is too strong. |
+| **Exit: Extreme Bear Block** | `-0.9` | Block short exit if bearish imbalance is too strong. |
+| **Iceberg Confirmation** | `false` | Require hidden large orders near best price for entry. |
+| **PTH Tape Confirmation** | `true` | Use Public Trade History as second-layer confirmation. |
+| **Institutional Absorption** | `false` | Detect institutional absorption patterns. |
+| **S/R Confluence** | `true` | Enable multi-timeframe Support/Resistance confluence detection. |
+| **S/R Proximity (%)** | `1` | How close price must be to a S/R level to consider entry valid. |
+| **S/R Confluence Zone (%)** | `1` | Max gap between timeframe pivots to merge into one zone. |
+
+### Institution Hours (Orderflow)
+| Parameter | Default | Description |
+|-----------|---------|-------------|
+| **Enable Institution Hours** | `false` | Master switch for session gating. |
+| **Dead Zone Mode** | `scout` | `scout` (raised thresholds) or `block` (no entries). |
+| **Weekend Mode** | `scout` | `scout`, `block`, or `full`. |
+| **Session Start (UTC hour)** | `7` | Hour when full-power trading begins. |
+| **Session End (UTC hour)** | `21` | Hour when full-power trading ends. |
+| **Scout: OF Threshold Mult** | `1.4` | Entry threshold multiplier in scout mode. |
+| **Scout: PTH Delta Floor** | `0.62` | Minimum delta ratio required by PTH in scout mode. |
+| **Scout: Require Absorption**| `true` | Require institutional absorption detection in scout mode. |
+| **Scout: Require Volume** | `true` | Require above-average volume in scout mode. |
+| **Scout: Volume Multiplier** | `1.3` | Volume must be at least this × average in dead zone. |
 
 ---
 
@@ -226,7 +333,7 @@ When you enable Orderflow Mode, the Gunbot sidebar replaces classic metrics with
 - **Max Re-Entries per S/R Level** — Set to 2 or 3. In Futures, stacking 8 entries at the exact same support level because of chop is how accounts blow up. Let the bot wait for the *next* structural level if the first one fails.
 - **Auto-ATR DCA is your friend.** In derivatives, fixed percentages (like 1%) mean nothing when BTC moves 5% in an hour. Use `ORDERFLOW_REBUY_DOWN_AUTO` mapped to the `long` (4h) timeframe to ensure your DCA net is cast at realistic volatility extremes.
 - **Start with `orderflow_scalp`** on major pairs (BTC, ETH, SOL). These have the thickest order books, giving the GA the best training data.
-- **No PTH on your Futures exchange? No problem.** OrderFlow Mode works perfectly on exchanges that don't support public trade history. The order book imbalance is the primary signal. You'll see `🔬 PTH trades 0 (n/a)` in the sidebar, and everything else runs normally.
+- **No PTH on Hyperliquid? No problem.** OrderFlow Mode works perfectly on exchanges that don't support public trade history. The order book imbalance is the primary signal. You'll see `🔬 PTH trades 0 (n/a)` in the sidebar, and everything else runs normally.
 
 ---
 
