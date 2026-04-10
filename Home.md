@@ -226,7 +226,7 @@ When you enable Orderflow Mode, the Gunbot sidebar replaces classic metrics with
 - **Max Re-Entries per S/R Level** — Set to 2 or 3. In Futures, stacking 8 entries at the exact same support level because of chop is how accounts blow up. Let the bot wait for the *next* structural level if the first one fails.
 - **Auto-ATR DCA is your friend.** In derivatives, fixed percentages (like 1%) mean nothing when BTC moves 5% in an hour. Use `ORDERFLOW_REBUY_DOWN_AUTO` mapped to the `long` (4h) timeframe to ensure your DCA net is cast at realistic volatility extremes.
 - **Start with `orderflow_scalp`** on major pairs (BTC, ETH, SOL). These have the thickest order books, giving the GA the best training data.
-- **No PTH on Hyperliquid? No problem.** OrderFlow Mode works perfectly on exchanges that don't support public trade history. The order book imbalance is the primary signal. You'll see `🔬 PTH trades 0 (n/a)` in the sidebar, and everything else runs normally.
+- **No PTH on your Futures exchange? No problem.** OrderFlow Mode works perfectly on exchanges that don't support public trade history. The order book imbalance is the primary signal. You'll see `🔬 PTH trades 0 (n/a)` in the sidebar, and everything else runs normally.
 
 ---
 
