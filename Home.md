@@ -332,7 +332,7 @@ The bot successfully accumulated a position, rode the reversal, and is now secur
 - **Position:** LONG 0.0760 ETH.
 - **Status:** In Profit (`PnL: +1.66%`).
 - **The Engine at Work:** The price rallied to 2210.0, surpassing the 1.20% profit target. The Elastic Trailing engine was actively following the price up, securing a safety net at 2207.82. However, the live order book detected a bearish shift in market pressure at the top.
-- **Action:** Instead of waiting for the price to drop back down and hit the trailing stop, the OrderFlow exit gate fired (`SELL_OF`). The bot instantly executed a full market close exactly at 2210.0, front-running the reversal and locking in the maximum gain before the market could pull back.
+- **Action:** Instead of waiting for the price to drop back down and hit the trailing stop, the OrderFlow exit gate fired. The bot instantly executed a full market close exactly at 2210.0, front-running the reversal and locking in the maximum gain before the market could pull back.
 ![long_trade_hyperliquid-USD-ETH](https://github.com/user-attachments/assets/f81b4013-a495-4bac-ba69-336ee46872cd)
 
 ### 📉 Example 2: The Short Position (Actively Averaging Up)
