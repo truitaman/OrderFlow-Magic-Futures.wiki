@@ -108,7 +108,7 @@ Crypto trades 24/7, but institutional volume isn't evenly distributed. The bulk 
 ### Native Exchange Telemetry & Funding
 Unlike Spot bots that guess your capital, Wick Magic Futures reads raw websocket data from exchanges like Hyperliquid and dYdX v4. It knows your exact **Account Margin Usage**, **Unrealized PnL**, and **natively includes accumulated funding fees** directly into the ROE calculations. What you see is your true net profitability. 
 
-If your margin usage hits the danger zone (e.g., Liquidation Limit: 70%`), it hard-blocks all new entries to protect you from a margin call.
+If your margin usage hits the danger zone (e.g., `Liquidation Limit: 70%`), it hard-blocks all new entries to protect you from a margin call.
 
 ### Compound Profits
 Trade Size adjusts automatically based on cumulative realized PnL. Every time a full cycle closes, the bot calculates the net PnL and adds it to a running offset. 
@@ -170,6 +170,7 @@ Below are the key parameters configurable directly from the Gunbot GUI editor.
 | **Trade Size Per Entry (USD notional)** | `20` | Notional amount used for each individual entry. Actual margin used depends on leverage. |
 | **Compound Profits** | `false` | Automatically adjusts Trade Size after each completed full close by adding/subtracting realized PnL. Hard floor at 25% of base value. |
 | **Warmup Sampling** | `true` | Blocks new Orderflow entries until enough GA calibration samples are collected (default 180 samples). |
+| **Futures Exchange** | `hyperliquid` | Select the futures exchange this strategy is running on (e.g., `hyperliquid`, `dydx4`). Tells the strategy which adapter to use for reading native position data. |
 
 ### Essential Strategy Settings
 | Parameter | Default | Description |
@@ -333,12 +334,14 @@ The bot is managing an open LONG position and has already banked +$10.87 in real
 - **The Engine at Work:** The price has dropped, but the OrderFlow is strongly `🟢 BULLISH` (`0.6394` imbalance vs `0.5186` threshold). Real trades are firing (`216 PTH trades 1s ago`), and absorption is ON.
 - **Action:** The bot is patiently waiting for the price to hit the next structural DCA target (`~3168.04`). Because the order book confirms buyers are aggressively stepping in, it will pull the trigger with confidence the moment price touches the zone (`S/R zone 1/2`). Margin usage is at a safe `5.00%`.
 
+![Uploading long_trade_hyperliquid-USD-ETH.jpg…]()
+
 ### 📉 Example 2: The Short Position (Riding Profits)
-The bot successfully caught a downward move and is managing an open SHORT position.
-- **Position:** SHORT -0.0163 ETH.
-- **Status:** In Profit (`Unrealized P&L: +0.17 USD` | `ROE: +3.20%`).
-- **The Engine at Work:** The market remains under heavy bearish pressure. The OrderFlow Signal is strongly `🔴 BEARISH` (Imbalance is `-0.3743`). 
-- **Action:** Because the flow is still validating the downward trend, the bot lets the profit run. It is utilizing Elastic Trailing to protect the gains while giving the trade breathing room. The position will not be closed until the bearish pressure lifts or the dynamic trailing stop is hit. Notice the Margin Usage is barely `0.05%` — the account is incredibly safe.
+The bot successfully caught a downward move and is managing an open SHORT position, automatically scaling its base size with compounded profits (`+0.41 → 20.41`).
+- **Position:** SHORT -0.0163 ETH on an $840 base capital.
+- **Status:** In Profit (`Unrealized P&L: +0.32 USD` | `ROE: +2.82%`). Funding fees are calculated natively into this ROE.
+- **The Engine at Work:** The market remains under heavy bearish pressure. The OrderFlow Signal is strongly `🔴 BEARISH` (Imbalance is `-0.4354` vs the `-0.3541` threshold). Real trades are firing rapidly (`310 PTH trades 2s ago`), and the trap guard is CLEAR.
+- **Action:** Because the live tape and order book both validate the downward trend, the bot lets the profit run. It will not close the trade until the bearish pressure lifts or the dynamic trailing stop is hit. Even while floating a profit, the Margin Usage is barely `0.45%`, keeping the account completely safe from liquidation spikes.
 
 ---
 
