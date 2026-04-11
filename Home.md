@@ -334,7 +334,7 @@ The bot is managing an open LONG position and has already banked +$10.87 in real
 - **The Engine at Work:** The price has dropped, but the OrderFlow is strongly `🟢 BULLISH` (`0.6394` imbalance vs `0.5186` threshold). Real trades are firing (`216 PTH trades 1s ago`), and absorption is ON.
 - **Action:** The bot is patiently waiting for the price to hit the next structural DCA target (`~3168.04`). Because the order book confirms buyers are aggressively stepping in, it will pull the trigger with confidence the moment price touches the zone (`S/R zone 1/2`). Margin usage is at a safe `5.00%`.
 
-![Uploading long_trade_hyperliquid-USD-ETH.jpg…]()
+![long_trade_hyperliquid-USD-ETH](https://github.com/user-attachments/assets/f81b4013-a495-4bac-ba69-336ee46872cd)
 
 ### 📉 Example 2: The Short Position (Riding Profits)
 The bot successfully caught a downward move and is managing an open SHORT position, automatically scaling its base size with compounded profits (`+0.41 → 20.41`).
@@ -342,6 +342,8 @@ The bot successfully caught a downward move and is managing an open SHORT positi
 - **Status:** In Profit (`Unrealized P&L: +0.32 USD` | `ROE: +2.82%`). Funding fees are calculated natively into this ROE.
 - **The Engine at Work:** The market remains under heavy bearish pressure. The OrderFlow Signal is strongly `🔴 BEARISH` (Imbalance is `-0.4354` vs the `-0.3541` threshold). Real trades are firing rapidly (`310 PTH trades 2s ago`), and the trap guard is CLEAR.
 - **Action:** Because the live tape and order book both validate the downward trend, the bot lets the profit run. It will not close the trade until the bearish pressure lifts or the dynamic trailing stop is hit. Even while floating a profit, the Margin Usage is barely `0.45%`, keeping the account completely safe from liquidation spikes.
+
+<img width="2557" height="1240" alt="short-trade-hyperliquid-USD-ETH" src="https://github.com/user-attachments/assets/a2126241-d57a-412d-b918-5a71ccb7c635" />
 
 ---
 
