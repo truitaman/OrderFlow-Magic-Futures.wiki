@@ -196,16 +196,6 @@ Below are the key parameters configurable directly from the Gunbot GUI editor.
 ### TA & Trend Settings
 | Parameter | Default | Description |
 |-----------|---------|-------------|
-| **RSI Length** | `14` | Number of candles to compute RSI levels. |
-| **RSI Entry Level** | `30` | Minimum RSI to consider entry conditions met. |
-| **RSI Exit Level** | `70` | RSI level used for exit confirmation. |
-| **Low Volume Threshold** | `0.2` | Min relative volume (vs avg) for entries. |
-| **High Volume Threshold** | `2` | Max relative volume to avoid overbought/oversold spikes. |
-| **Volume Lookback Period** | `50` | Number of candles to compute average volume. |
-| **Wick Ratio Index Threshold** | `0.2` | Minimum WRI to confirm directional pressure. |
-| **Bollinger Bands STD** | `1.25` | Standard deviation for custom Bollinger Bands. |
-| **SMA Period** | `50` | Period for SMA in BB and WRI calculations. |
-| **DCA Spread (%)** | `0.5` | Minimum % drop (longs) or rise (shorts) to allow re-entry. |
 | **Enable Trend Shield** | `false` | Block entries when trend signals are against your position direction. |
 | **Trend Engine** | `supertrend` | Select trend engine (currently supported: supertrend). |
 | **SuperTrend Period** | `10` | ATR period used by SuperTrend. |
