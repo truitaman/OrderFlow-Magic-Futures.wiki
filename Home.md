@@ -327,21 +327,20 @@ When you enable Orderflow Mode, the Gunbot sidebar replaces classic metrics with
 
 Both of these examples reflect an aggressive 5m scalping configuration on Hyperliquid/dYdX (ETH-USD), utilizing **3x Leverage**, **~$20 notional base size**, and **Auto Spread DCA** (dynamically adapting to ATR volatility). 
 
-### 📈 Example 1: The Long Position (Actively Averaging Down)
-The bot is managing an open LONG position and has already banked +$10.87 in realized profit, which is now compounding into the next base sizes (`+10.87 → 30.87`).
-- **Position:** LONG 0.0760 ETH on a $1000 base capital.
-- **Status:** Currently in a drawdown (`Unrealized P&L: -4.73 USD` | `ROE: -5.51%`). Note that funding fees are already factored natively into the ROE calculation.
-- **The Engine at Work:** The price has dropped, but the OrderFlow is strongly `🟢 BULLISH` (`0.6394` imbalance vs `0.5186` threshold). Real trades are firing (`216 PTH trades 1s ago`), and absorption is ON.
-- **Action:** The bot is patiently waiting for the price to hit the next structural DCA target (`~3168.04`). Because the order book confirms buyers are aggressively stepping in, it will pull the trigger with confidence the moment price touches the zone (`S/R zone 1/2`). Margin usage is at a safe `5.00%`.
-
+### 📈 Example 1: The Long Position (Precision OrderFlow Exit)
+The bot successfully accumulated a position, rode the reversal, and is now securing profits at the exact local top.
+- **Position:** LONG 0.0760 ETH.
+- **Status:** In Profit (`PnL: +1.66%`).
+- **The Engine at Work:** The price rallied to 2210.0, surpassing the 1.20% profit target. The Elastic Trailing engine was actively following the price up, securing a safety net at 2207.82. However, the live order book detected a bearish shift in market pressure at the top.
+- **Action:** Instead of waiting for the price to drop back down and hit the trailing stop, the OrderFlow exit gate fired (`SELL_OF`). The bot instantly executed a full market close exactly at 2210.0, front-running the reversal and locking in the maximum gain before the market could pull back.
 ![long_trade_hyperliquid-USD-ETH](https://github.com/user-attachments/assets/f81b4013-a495-4bac-ba69-336ee46872cd)
 
-### 📉 Example 2: The Short Position (Riding Profits)
-The bot successfully caught a downward move and is managing an open SHORT position, automatically scaling its base size with compounded profits (`+0.41 → 20.41`).
-- **Position:** SHORT -0.0163 ETH on an $840 base capital.
-- **Status:** In Profit (`Unrealized P&L: +0.32 USD` | `ROE: +2.82%`). Funding fees are calculated natively into this ROE.
-- **The Engine at Work:** The market remains under heavy bearish pressure. The OrderFlow Signal is strongly `🔴 BEARISH` (Imbalance is `-0.4354` vs the `-0.3541` threshold). Real trades are firing rapidly (`310 PTH trades 2s ago`), and the trap guard is CLEAR.
-- **Action:** Because the live tape and order book both validate the downward trend, the bot lets the profit run. It will not close the trade until the bearish pressure lifts or the dynamic trailing stop is hit. Even while floating a profit, the Margin Usage is barely `0.45%`, keeping the account completely safe from liquidation spikes.
+### 📉 Example 2: The Short Position (Actively Averaging Up)
+The bot is managing an open SHORT position, automatically scaling its base size with compounded profits (`+0.41 → 20.41`).
+- **Position:** SHORT 0.0091 ETH on a $1000 base capital.
+- **Status:** Currently in a minor drawdown (`Unrealized P&L: -0.14 USD` | `ROE: -0.43%`). Funding fees are calculated natively into this ROE.
+- **The Engine at Work:** The price has moved slightly against the entry, but the OrderFlow is strongly `🔴 BEARISH` (`-0.6558` imbalance vs `-0.3541` threshold). The trap guard is CLEAR, and the GA is fully calibrated (`2000 samples`).
+- **Action:** The bot is patiently waiting. If the price continues to rise against the position, it is ready to hit the next structural DCA target (`~3221.79`). Because the live order book confirms heavy selling pressure is still present, the bot will confidently average up (add to the short) the moment price touches the resistance zone (`S/R zone 1/2`). Meanwhile, the Margin Usage is at a very safe `0.99%`, keeping the account completely protected from liquidation risk.
 
 <img width="2557" height="1240" alt="short-trade-hyperliquid-USD-ETH" src="https://github.com/user-attachments/assets/a2126241-d57a-412d-b918-5a71ccb7c635" />
 
