@@ -9,7 +9,7 @@
 Most trading strategies read **candles** — they look at where the price has been and try to predict where it goes next. That's called technical analysis. 
 OrderFlow is different. Instead of looking at the past, it looks at **what is happening right now** in the live market.
 
-On a Futures exchange like Hyperliquid, there are two live data sources:
+On high-performance Futures DEXes like Hyperliquid and dYdX v4, there are two live data sources:
 
 ### 📖 The Live Order Book
 The order book is a real-time list of all pending Long (Bid) and Short (Ask) orders on the exchange. Think of it like a two-sided auction:
@@ -19,10 +19,10 @@ The order book is a real-time list of all pending Long (Bid) and Short (Ask) ord
 When there are significantly more buyers than sellers by volume, the market has **bullish pressure**. When sellers dominate, it puts **bearish pressure** on the market.
 Wick Magic Futures calculates this as an **imbalance score** from -1 (pure selling pressure) to +1 (pure buying pressure). This is your core sniper signal.
 
-### 🔬 Public Trade History (PTH) & Telemetry
+### 🔬 Public Trade History (PTH) & Tape Confirmation
 The order book shows *pending* orders. The PTH shows orders that have *already executed* — real trades that happened in the last 90 seconds. 
 
-*Note for Hyperliquid users:* Hyperliquid is incredibly fast, but its WebSocket API might not always expose a granular Public Trade History (PTH) to Gunbot. **This is perfectly fine.** OrderFlow Mode works with full accuracy without it. The GA simply trains on **pure order book imbalance**, and you'll see `🔬 PTH trades 0 (n/a)` in the sidebar. The bot relies on the live depth, which is the purest signal anyway.
+Both **Hyperliquid and dYdX v4** provide live, granular Public Trade History. Wick Magic Futures hooks directly into their WebSockets to read the live tape, cross-checking order book imbalances with real executed volume. If the book looks bullish but the tape shows aggressive sellers, the bot blocks the entry. *(Note: If you ever trade on an exchange without PTH, the GA gracefully falls back to pure order book training and continues to run with high accuracy).*
 
 ### 🔄 True Bidirectional Logic
 Because this is Futures, the OrderFlow engine understands direction:
@@ -62,8 +62,8 @@ When you add a brand new pair, the GA starts with zero samples. By default, **Wa
 Even with a perfect orderflow signal, entering in the middle of nowhere is reckless. Wick Magic adds a **multi-timeframe S/R gate**.
 
 When S/R confluence is enabled, orderflow entries are only allowed when the price is **near one of these confirmed zones**. But because this is Futures, it protects you bidirectionally:
-- **In a Long:** It will **block** you from buying if you are right underneath a HTF Resistance. 
-- **In a Short:** It will **block** you from selling if you are right on top of a HTF Support.
+- **In a Long:** It will **block** you from opening a long if you are right underneath an HTF Resistance. 
+- **In a Short:** It will **block** you from opening a short if you are right on top of an HTF Support.
 
 ### S/R Zone Exhaustion (The DCA Shield)
 When price oscillates around the same support/resistance zone, the orderflow signal can fire multiple re-entries (DCA) at essentially the same price. You end up stacking leverage without any real progression.
@@ -85,7 +85,7 @@ You'll see `🪤 Trap guard: CLEAR` or `🐻 Bear trap` live in the sidebar.
 
 When large market makers defend a price level, they absorb incoming pressure without allowing the price to break. This shows up as:
 - High volume pushing against a level.
-- Price barely moving.
+- Price is barely moving.
 - Strong bid/ask side holding in the order book.
 
 Wick Magic detects this pattern and uses it as **extra confirmation** for entries. Best used on major pairs (BTC, ETH, SOL) where institutional liquidity is thick.
@@ -94,7 +94,7 @@ Wick Magic detects this pattern and uses it as **extra confirmation** for entrie
 
 ## 🔹 6. Institution Hours
 
-Crypto trades 24/7, but institutional volume isn't evenly distributed. The bulk of real order flow concentrates during the **London session** through the **New York close** (7–21 UTC). Outside those hours, order books are thinner and spoofing is common.
+Crypto trades 24/7, but institutional volume isn't evenly distributed. The bulk of real order flow concentrates during the **London session** through the **New York close** (7–21 UTC). Outside those hours, order books are thinner, and spoofing is common.
 
 - **Scout mode** (default off-hours) — entries are still possible, but the conviction bar is raised. The orderflow threshold is multiplied by 1.4x (40% stricter) and Institutional absorption detection is forced on. Only the cleanest, highest-conviction signals get through.
 - **Block mode** — zero entries allowed outside of institutional hours. Safe and simple.
@@ -105,8 +105,10 @@ Crypto trades 24/7, but institutional volume isn't evenly distributed. The bulk 
 
 ## 🔹 7. Futures Margin & Compound Profits
 
-### Native Exchange Telemetry (`LIQUIDATION_LIMIT`)
-Unlike Spot bots that guess your capital, Wick Magic Futures reads Hyperliquid's raw websocket data. It knows your exact **Account Margin Usage** and **Unrealized PnL** (including funding fees). If your margin usage hits the danger zone (e.g., `LL_VALUE: 70%`), it hard-blocks all new entries to protect you from a margin call.
+### Native Exchange Telemetry & Funding
+Unlike Spot bots that guess your capital, Wick Magic Futures reads raw websocket data from exchanges like Hyperliquid and dYdX v4. It knows your exact **Account Margin Usage**, **Unrealized PnL**, and **natively includes accumulated funding fees** directly into the ROE calculations. What you see is your true net profitability. 
+
+If your margin usage hits the danger zone (e.g., Liquidation Limit: 70%`), it hard-blocks all new entries to protect you from a margin call.
 
 ### Compound Profits
 Trade Size adjusts automatically based on cumulative realized PnL. Every time a full cycle closes, the bot calculates the net PnL and adds it to a running offset. 
@@ -126,7 +128,7 @@ In Futures, holding a losing position while the market trends against you is fat
 
 ---
 
-## 🔹 9. Auto-ATR DCA (Dynamic Spacing)
+## 🔹 9. Auto-ATR DCA (Dynamic Spread)
 
 Instead of guessing fixed percentage drops for your DCA (`Re-Buy Below Last Buy %`), Wick Magic Futures can look at the **Average True Range (ATR)**. 
 - High volatility? The DCA spread widens automatically to catch deeper wicks.
@@ -190,11 +192,21 @@ Below are the key parameters configurable directly from the Gunbot GUI editor.
 | **Keep Minimum Position** | `false` | Always keep a minimum position size after partial closes. |
 | **Keep Min Value (USD notional)** | `0` | Minimum position notional to preserve. |
 
-### Trend Settings
+### TA & Trend Settings
 | Parameter | Default | Description |
 |-----------|---------|-------------|
+| **RSI Length** | `14` | Number of candles to compute RSI levels. |
+| **RSI Entry Level** | `30` | Minimum RSI to consider entry conditions met. |
+| **RSI Exit Level** | `70` | RSI level used for exit confirmation. |
+| **Low Volume Threshold** | `0.2` | Min relative volume (vs avg) for entries. |
+| **High Volume Threshold** | `2` | Max relative volume to avoid overbought/oversold spikes. |
+| **Volume Lookback Period** | `50` | Number of candles to compute average volume. |
+| **Wick Ratio Index Threshold** | `0.2` | Minimum WRI to confirm directional pressure. |
+| **Bollinger Bands STD** | `1.25` | Standard deviation for custom Bollinger Bands. |
+| **SMA Period** | `50` | Period for SMA in BB and WRI calculations. |
+| **DCA Spread (%)** | `0.5` | Minimum % drop (longs) or rise (shorts) to allow re-entry. |
 | **Enable Trend Shield** | `false` | Block entries when trend signals are against your position direction. |
-| **Trend Engine** | `supertrend` | Select trend engine (currently supported: Wick Magic supertrend). |
+| **Trend Engine** | `supertrend` | Select trend engine (currently supported: supertrend). |
 | **SuperTrend Period** | `10` | ATR period used by SuperTrend. |
 | **SuperTrend Multiplier** | `3` | ATR multiplier used by SuperTrend. |
 
@@ -298,7 +310,7 @@ When you enable Orderflow Mode, the Gunbot sidebar replaces classic metrics with
 - **⚖️ Imbalance:** Normalized imbalance score [-1..+1]
 - **🟢 Buy threshold:** GA-calibrated entry threshold
 - **🔴 Sell threshold:** GA-calibrated exit threshold
-- **⚠️ Margin Usage:** Global Account Margin Usage (Direct from Hyperliquid API)
+- **⚠️ Margin Usage:** Global Account Margin Usage (Direct from exchange API)
 - **📊 PnL (ROE %):** Native Return on Equity % including funding fees
 - **📉 Unrealized P&L:** Live floating PnL
 - **🧊 Iceberg bid/ask:** Detected iceberg orders near best spread
@@ -310,7 +322,27 @@ When you enable Orderflow Mode, the Gunbot sidebar replaces classic metrics with
 
 ---
 
-## 🔹 13. OrderFlow vs Classic Branch
+## 🔹 13. Real Trade Examples (Long & Short)
+
+Both of these examples reflect an aggressive 5m scalping configuration on Hyperliquid/dYdX (ETH-USD), utilizing **3x Leverage**, **~$20 notional base size**, and **Auto Spread DCA** (dynamically adapting to ATR volatility). 
+
+### 📈 Example 1: The Long Position (Actively Averaging Down)
+The bot is managing an open LONG position and has already banked +$10.87 in realized profit, which is now compounding into the next base sizes (`+10.87 → 30.87`).
+- **Position:** LONG 0.0760 ETH on a $1000 base capital.
+- **Status:** Currently in a drawdown (`Unrealized P&L: -4.73 USD` | `ROE: -5.51%`). Note that funding fees are already factored natively into the ROE calculation.
+- **The Engine at Work:** The price has dropped, but the OrderFlow is strongly `🟢 BULLISH` (`0.6394` imbalance vs `0.5186` threshold). Real trades are firing (`216 PTH trades 1s ago`), and absorption is ON.
+- **Action:** The bot is patiently waiting for the price to hit the next structural DCA target (`~3168.04`). Because the order book confirms buyers are aggressively stepping in, it will pull the trigger with confidence the moment price touches the zone (`S/R zone 1/2`). Margin usage is at a safe `5.00%`.
+
+### 📉 Example 2: The Short Position (Riding Profits)
+The bot successfully caught a downward move and is managing an open SHORT position.
+- **Position:** SHORT -0.0163 ETH.
+- **Status:** In Profit (`Unrealized P&L: +0.17 USD` | `ROE: +3.20%`).
+- **The Engine at Work:** The market remains under heavy bearish pressure. The OrderFlow Signal is strongly `🔴 BEARISH` (Imbalance is `-0.3743`). 
+- **Action:** Because the flow is still validating the downward trend, the bot lets the profit run. It is utilizing Elastic Trailing to protect the gains while giving the trade breathing room. The position will not be closed until the bearish pressure lifts or the dynamic trailing stop is hit. Notice the Margin Usage is barely `0.05%` — the account is incredibly safe.
+
+---
+
+## 🔹 14. OrderFlow vs Classic Branch
 
 | Feature | Classic (TA) | OrderFlow Futures |
 |---------|-------------|-------------------|
@@ -327,13 +359,13 @@ When you enable Orderflow Mode, the Gunbot sidebar replaces classic metrics with
 
 ---
 
-## 🔹 14. Tips & Best Practices for Futures
+## 🔹 15. Tips & Best Practices for Futures
 
 - **Leverage is a multiplier of risk, not just profit.** The GA thresholds do not care about your leverage. If you run 20x, keep your `MIN_PROFIT` and DCA spreads wider. If you run 3x, you can scalp tighter.
 - **Max Re-Entries per S/R Level** — Set to 2 or 3. In Futures, stacking 8 entries at the exact same support level because of chop is how accounts blow up. Let the bot wait for the *next* structural level if the first one fails.
 - **Auto-ATR DCA is your friend.** In derivatives, fixed percentages (like 1%) mean nothing when BTC moves 5% in an hour. Use `ORDERFLOW_REBUY_DOWN_AUTO` mapped to the `long` (4h) timeframe to ensure your DCA net is cast at realistic volatility extremes.
 - **Start with `orderflow_scalp`** on major pairs (BTC, ETH, SOL). These have the thickest order books, giving the GA the best training data.
-- **No PTH on Hyperliquid? No problem.** OrderFlow Mode works perfectly on exchanges that don't support public trade history. The order book imbalance is the primary signal. You'll see `🔬 PTH trades 0 (n/a)` in the sidebar, and everything else runs normally.
+- **Hyperliquid & dYdX v4 Native Support:** Both next-gen DEXes are fully supported with live Public Trade History (PTH) and order book depth. You get the ultimate, uncompromised OrderFlow experience with real tape confirmation.
 
 ---
 
@@ -341,7 +373,7 @@ When you enable Orderflow Mode, the Gunbot sidebar replaces classic metrics with
 
 > 🛒 **[Purchase Wick Magic Here](https://www.gunbot.com/devcommunity/wickmagic)**
 
-🛠 *To run this strategy on Hyperliquid, you need a valid Gunbot Defi license.*
+🛠 *To run this strategy on Hyperliquid/dYdX, you need a valid Gunbot Defi license.*
 Upgrade to Defi from Standard License – $190 → [Purchase here](https://checkout.gunbot.com/crazymop/promoStandardToDefi)
 Upgrade to Defi from Pro License – $100 → [Purchase here](https://checkout.gunbot.com/crazymop/promoProToDefi)
 🔑 Grab Gunbot Defi at [gunbot.com](https://checkout.gunbot.com/crazymop/ultimate)
