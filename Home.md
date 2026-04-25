@@ -454,9 +454,13 @@ The bot is managing an open SHORT position, automatically scaling its base size 
 - **Status:** Currently in a minor drawdown (`Unrealized P&L: -0.14 USD` | `ROE: -0.43%`). Funding fees are calculated natively into this ROE.
 - **The Engine at Work:** The price has moved slightly against the entry, but the OrderFlow is strongly `🔴 BEARISH` (`-0.6558` imbalance vs `-0.3541` threshold). The trap guard is CLEAR, and the GA is fully calibrated (`2000 samples`).
 - **Action:** The bot is patiently waiting. If the price continues to rise against the position, it is ready to hit the next structural DCA target (`~3221.79`). Because the live order book confirms heavy selling pressure is still present, the bot will confidently average up (add to the short) the moment price touches the resistance zone (`S/R zone 1/2`). Meanwhile, the Margin Usage is at a very safe `0.99%`, keeping the account completely protected from liquidation risk.
+
 <img width="1280" height="620" alt="short-trade-hyperliquid-USD-ETH_lowres" src="https://github.com/user-attachments/assets/feffcde5-26fd-4fc5-ac25-cb4851bc0b14" />
+
 ---
+
 ## 🔹 18. OrderFlow vs Classic Branch
+
 | Feature | Classic (TA) | OrderFlow Futures |
 |---------|-------------|-------------------|
 | **Entry signal** | Heikin Ashi, RSI, WRI, breakouts | Live OB imbalance + Native Futures Mechanics |
@@ -473,8 +477,11 @@ The bot is managing an open SHORT position, automatically scaling its base size 
 | **Cross-exchange signals** | None | `OF_SIGNAL_PAIR` + `OF_SIGNAL_EXCHANGE` |
 | **Emergency exit** | None | Kill Position (USD hard stop + trailing from peak uPnL) |
 | **AUTO direction logic** | SuperTrend default | Institutional Trend Mode (`sma200` / `supertrend` / `smacross`) |
+
 ---
+
 ## 🔹 19. Tips & Best Practices for Futures
+
 - **Leverage is a multiplier of risk, not just profit.** The GA thresholds do not care about your leverage. If you run 20x, keep your `MIN_PROFIT` and DCA spreads wider. If you run 3x, you can scalp tighter.
 - **Max Re-Entries per S/R Level** — Set to 2 or 3. In Futures, stacking 8 entries at the exact same support level because of chop is how accounts blow up. Let the bot wait for the *next* structural level if the first one fails.
 - **Smart S/R Bias + S/R Confluence is the ultimate entry filter.** Confluence gates *where* to enter, Bias gates *which direction*. Together they ensure you're always trading the right side of the right zone — not guessing.
