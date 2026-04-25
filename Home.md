@@ -214,12 +214,12 @@ Trail Distance (USD):             50   ← close if uPnL drops $50 from peak
 
 ### Interaction with other features
 
-- Kill Position runs **before** the OF check, trailing stop, partial sell logic, dump protection, and all other exits.
+- Kill Position runs **before** the OrderFlow check, trailing stop, partial sell logic, dump protection, and all other exits.
 - It fires on every tick while a position is open. There is no cooldown between checks.
-- The peak tracker (`_kpPeakPnL`) resets to zero automatically when the position is fully flat.
-- A **GUI notification** fires via `gb.data.pairLedger.notifications` at the moment the kill triggers, displaying the reason (hard stop or trailing stop) and the exact PnL at close.
+- The peak tracker resets to zero automatically when the position is fully flat.
+- A **GUI notification** fires at the moment the kill triggers, displaying the reason (hard stop or trailing stop) and the exact PnL at close.
 
-### Sidebar
+### OverView Bar 
 
 ```
 🔪 Kill Position    Trail: peak $4.20 | dist $50
