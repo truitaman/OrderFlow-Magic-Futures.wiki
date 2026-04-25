@@ -293,13 +293,17 @@ Trade Size adjusts automatically based on cumulative realized PnL. Every time a 
 
 ---
 
-## 🔹 12. Dump Protection & Elastic Exits
+---
 
-In Futures, holding a losing position while the market trends against you is fatal.
+## 🔹 12. Dump & Pump Protection & Elastic Exits
 
-**Dump Protection:** During a sharp, confirmed orderbook dump, the bot's normal Minimum Profit requirement might be too high for upper DCA lots to exit. Dump Protection temporarily **lowers the profit floor** (e.g., to 0.2%) when the OB confirms bearish pressure, allowing the bot to rapid-fire partial sells and reduce your exposure quickly before the bottom falls out.
+In Futures, holding a losing position while the market trends against you is fatal — whether you're **long in a dump** or **short in a pump**.
 
-**Elastic Trailing:** The bot dynamically widens its trailing stop during high volatility (so you don't get wicked out) and tightens it when the market slows down (to lock in gains).
+**Dump & Pump Protection:** During a sharp, confirmed adverse orderbook move, the bot's normal Minimum Profit requirement might be too high for upper DCA lots to exit in time. Dump & Pump Protection temporarily **lowers the profit floor** (e.g., to 0.2%) when the OB confirms adverse pressure — **bearish for LONG positions (dump), bullish for SHORT positions (pump)** — allowing the bot to rapid-fire partial exits and reduce your exposure quickly before the move deepens.
+
+> ⚠️ Hard rule: the position must still be **in profit** (price on the correct side of Break Even) before any exit fires. Closing at a loss is never permitted under any circumstance.
+
+**Elastic Trailing:** The bot dynamically widens its trailing stop during high volatility (so you don't get wicked out) and tightens it when the market slows down (to lock in gains). Applies to both LONG and SHORT exits.
 
 ---
 
