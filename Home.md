@@ -60,7 +60,7 @@ Standard S/R confluence only gates *whether* to enter near a zone. **Smart S/R B
 A price crossing a zone is **not enough** to flip bias. The bot waits until **N candles have fully closed** on the other side of the zone before considering the break confirmed. Until then, entries in the breakout direction are blocked (ambiguous zone).
 This prevents trading false breakouts where price spikes through a level and immediately reverses.
 **Rules applied to new entries only.** Rebuys and DCA into an existing position are never affected by Smart S/R Bias.
-**Requires `SR_ENABLED: true`** — Smart S/R Bias reads from the same multi-timeframe confluence engine.
+**Requires `S/R Confluence` enabled** — Smart S/R Bias reads from the same multi-timeframe confluence engine.
 ---
 ## 🔹 5. Bull & Bear Trap Detection
 Markets fake moves to liquidate high-leverage traders. A **bull trap** is a sharp push upward that quickly reverses. A **bear trap** is a sudden drop that quickly bounces back.
@@ -87,11 +87,11 @@ Crypto trades 24/7, but institutional volume isn't evenly distributed. The bulk 
 
 Hyperliquid is an exceptional execution venue — low latency, deep liquidity, and native cross-margin Futures. But it does not expose a Public Trade History (PTH) endpoint via its public API. This is a real limitation for OrderFlow: without tape data, the GA trains only on order book imbalance, losing the second confirmation layer that filters out spoofed bids and fake walls.
 
-`OF_SIGNAL_PAIR` and `OF_SIGNAL_EXCHANGE` solve this permanently. They let you point the OrderFlow engine at a completely different pair and exchange as its **data source**, while the actual trades still execute on your configured futures exchange.
+`Signal Pair` and `Signal Exchange` solve this permanently. They let you point the OrderFlow engine at a completely different pair and exchange as its **data source**, while the actual trades still execute on your configured futures exchange.
 
 ### How it works
 
-1. You configure `OF_SIGNAL_PAIR: USDT-ETH` and `OF_SIGNAL_EXCHANGE: okx`.
+1. You configure `Signal Pair: USDT-ETH` and `Signal Exchange: okx`.
 2. On every strategy tick, the bot reads the **live order book** and **PTH tape** from OKX's `USDT-ETH` market via Gunbot's internal ledger.
 3. All signal calculations — imbalance score, GA calibration, trap detection, iceberg detection — run against OKX data.
 4. The resulting buy/sell signal is applied to your Hyperliquid `USD-ETH` position.
@@ -101,12 +101,12 @@ You get the full two-layer OrderFlow signal (OB + PTH) with the execution qualit
 ### Requirements
 
 - The signal pair **must be cycling in Gunbot** on the source exchange. The strategy fetches its data from Gunbot's internal ledger, which is only populated for active pairs. A dedicated cycling pair or a second active pair on the same Gunbot instance both work.
-- If `OF_SIGNAL_EXCHANGE` is left empty, the bot defaults to the same exchange as the trading pair. This is useful for same-exchange signal routing (e.g., read a more liquid pair's OB to gate a low-cap pair on the same DEX).
+- If `Signal Exchange` is left empty, the bot defaults to the same exchange as the trading pair. This is useful for same-exchange signal routing (e.g., read a more liquid pair's OB to gate a low-cap pair on the same DEX).
 - If both parameters are empty, the feature is fully disabled. Zero code path change, zero regression on existing configurations.
 
 ### Same-Exchange Mode
 
-Signal Pair also works within the same exchange. For example, if you trade a low-volume altcoin futures pair but want to use a more liquid pair's order book as the signal source, the same config applies with `OF_SIGNAL_EXCHANGE` left empty. The key requirement remains: the signal pair must be cycling.
+Signal Pair also works within the same exchange. For example, if you trade a low-volume altcoin futures pair but want to use a more liquid pair's order book as the signal source, the same config applies with `Signal Exchange` left empty. The key requirement remains: the signal pair must be cycling.
 
 ### Sidebar
 
@@ -130,23 +130,23 @@ It is not a stop-loss in the traditional sense. It does not interact with the no
 
 The uPnL value is read **directly from the exchange adapter** (Hyperliquid, dYdX) — it already includes accumulated funding fees. This is your true net exposure at the time of the check, not a guessed calculation.
 
-### Mode 1: Hard Stop (`KILL_POSITION_LOSS`)
+### Mode 1: Hard Stop (`Kill Position Loss (USD)`)
 
-Define a maximum tolerable loss in USD. If unrealized PnL drops to or below `-KILL_POSITION_LOSS`, the position is closed at market immediately.
-
-```
-KILL_POSITION:       true
-KILL_POSITION_LOSS:  100      ← close if uPnL <= -$100
-```
-
-### Mode 2: Trailing Stop (`KILL_POSITION_TRAILING`)
-
-The trailing mode adds a **profit-protection layer** on top of the hard stop. The bot continuously tracks the **peak unrealized PnL** reached during the life of the position. If the current uPnL drops more than `KILL_POSITION_TRAIL_USD` below that peak, the kill fires.
+Define a maximum tolerable loss in USD. If unrealized PnL drops to or below the negative of your `Kill Position Loss (USD)`, the position is closed at market immediately.
 
 ```
-KILL_POSITION:           true
-KILL_POSITION_TRAILING:  true
-KILL_POSITION_TRAIL_USD: 50   ← close if uPnL drops $50 from peak
+Enable Kill Position (uPnL Stop): true
+Kill Position Loss (USD):         100      ← close if uPnL <= -$100
+```
+
+### Mode 2: Trailing Stop (`Enable Trailing Stop`)
+
+The trailing mode adds a **profit-protection layer** on top of the hard stop. The bot continuously tracks the **peak unrealized PnL** reached during the life of the position. If the current uPnL drops more than your `Trail Distance (USD)` below that peak, the kill fires.
+
+```
+Enable Kill Position (uPnL Stop): true
+Enable Trailing Stop:             true
+Trail Distance (USD):             50   ← close if uPnL drops $50 from peak
 ```
 
 **Example:** Your position peaks at +$180 uPnL. Trail is $50. If uPnL then falls to +$130 or lower, the kill fires — locking in at least $130 in gains before the reversal continues. The hard stop remains active in parallel at all times.
@@ -173,7 +173,7 @@ When disabled: `🔪 Kill Position    OFF`
 
 ### The Problem with Fixed Direction in AUTO Mode
 
-When `SIDE: auto`, the bot decides each tick whether to go Long or Short based on a trend indicator. The default method uses SuperTrend on the main period — which works well on trending markets but can produce noisy directional flips on choppy pairs or when the period TF is too fast.
+When `Position Direction: auto`, the bot decides each tick whether to go Long or Short based on a trend indicator. The default method uses SuperTrend on the main period — which works well on trending markets but can produce noisy directional flips on choppy pairs or when the period TF is too fast.
 
 **Institutional Trend Mode** replaces the default auto-direction logic with a choice of three well-established macro bias methods, each configurable on any timeframe.
 
@@ -183,18 +183,18 @@ Institutional Trend Mode is a **direction selector only**. It answers one questi
 
 This separation is deliberate and critical. **Trend = direction. OF = entry validator. These two layers never interfere with each other.**
 
-### The Three Modes (`INSTITUTIONAL_TREND_MODE`)
+### The Three Modes (`Institutional Trend Mode`)
 
 **`sma200`** *(default)*
 Price above the 200-period SMA → LONG. Price below → SHORT. Clean, classic, and widely respected as a macro filter. No parameters to tune beyond the timeframe.
 
 **`supertrend`**
-Direction derived from the SuperTrend indicator on the selected timeframe (`TREND_ST_PERIOD`, `TREND_ST_MULTIPLIER`). SuperTrend adapts to volatility via ATR, making it more responsive than a fixed moving average on fast-moving pairs. Direction is stored internally per timeframe (`stDirectionPeriod`, `stDirectionLong`, `stDirectionDaily`).
+Direction derived from the SuperTrend indicator on the selected timeframe (`SuperTrend Period`, `SuperTrend Multiplier`). SuperTrend adapts to volatility via ATR, making it more responsive than a fixed moving average on fast-moving pairs. Direction is stored internally per timeframe (`stDirectionPeriod`, `stDirectionLong`, `stDirectionDaily`).
 
 **`smacross`**
 SMA100 vs SMA200 crossover. SMA100 > SMA200 → LONG. SMA100 < SMA200 → SHORT. The crossover is inherently slower than price-vs-SMA200, generating fewer direction flips and reducing noise on ranging pairs. Best suited for longer timeframes where you want maximum directional stability.
 
-### Timeframe Selection (`INSTITUTIONAL_TREND_TF`)
+### Timeframe Selection (`Institutional Trend Timeframe`)
 
 All three modes can be pointed at any of three timeframes:
 
@@ -277,10 +277,10 @@ Below are the key parameters configurable directly from the Gunbot GUI editor.
 | **Liquidation Distance (%)** | `50` | Trigger emergency close if price is within this percentage of the liquidation price. |
 | **Keep Minimum Position** | `false` | Always keep a minimum position size after partial closes. |
 | **Keep Min Value (USD notional)** | `0` | Minimum position notional to preserve. |
-| **Enable Kill Position** | `false` | Master switch for the USD-based emergency exit. Closes the entire position at market if uPnL hits the configured threshold. Runs before all other logic on every tick. |
+| **Enable Kill Position (uPnL Stop)** | `false` | Master switch for the USD-based emergency exit. Closes the entire position at market if uPnL hits the configured threshold. Runs before all other logic on every tick. |
 | **Kill Position Loss (USD)** | `100` | Maximum tolerable loss in USD. Closes position immediately if unrealized PnL (funding-adjusted, from exchange) drops to or below `-$X`. |
-| **Enable Kill Position Trailing** | `false` | Activates trailing mode. Tracks the peak uPnL reached during the position. Fires if uPnL drops more than `KILL_POSITION_TRAIL_USD` below that peak. Hard stop remains active in parallel. |
-| **Kill Position Trail Distance (USD)** | `50` | Trail distance in USD from peak uPnL. Example: peak was +$200, trail is $50 → kill fires at +$150 uPnL. |
+| **Enable Trailing Stop** | `false` | Activates trailing mode. Tracks the peak uPnL reached during the position. Fires if uPnL drops more than `Trail Distance (USD)` below that peak. Hard stop remains active in parallel. |
+| **Trail Distance (USD)** | `50` | Trail distance in USD from peak uPnL. Example: peak was +$200, trail is $50 → kill fires at +$150 uPnL. |
 ### TA & Trend Settings
 | Parameter | Default | Description |
 |-----------|---------|-------------|
@@ -288,7 +288,7 @@ Below are the key parameters configurable directly from the Gunbot GUI editor.
 | **Trend Engine** | `supertrend` | Select trend engine (currently supported: `supertrend`). |
 | **SuperTrend Period** | `10` | ATR period used by SuperTrend. |
 | **SuperTrend Multiplier** | `3` | ATR multiplier used by SuperTrend. |
-| **Enable Institutional Trend** | `false` | Replaces the default AUTO direction logic with a configurable macro trend method. Only applies when `SIDE: auto`. Does not gate entries — direction only. |
+| **Enable Institutional Trend** | `false` | Replaces the default AUTO direction logic with a configurable macro trend method. Only applies when `Position Direction: auto`. Does not gate entries — direction only. |
 | **Institutional Trend Mode** | `sma200` | Macro bias method: `sma200` (price vs SMA200), `supertrend` (SuperTrend direction), `smacross` (SMA100 vs SMA200 cross). |
 | **Institutional Trend Timeframe** | `long` | Timeframe for the Institutional Trend indicator: `period` (main TF), `long` (HTF), `daily`. |
 ### Profit Taking Settings
@@ -315,11 +315,11 @@ Below are the key parameters configurable directly from the Gunbot GUI editor.
 | **FGI Minimum Entry** | `40` | Below this value, new entries are blocked. |
 | **FGI Tight Exit** | `80` | Above this value, tight trailing/exit mode is enabled. |
 | **Enable CMC Fear & Greed** | `false` | Activates CoinMarketCap FGI module (Requires API key). |
-| **Use CMC Scale Trading Limit** | `false` | Dynamically scale `TRADING_LIMIT` using CMC FGI. |
+| **Use CMC Scale Trading Limit** | `false` | Dynamically scale `Trade Size Per Entry (USD notional)` using CMC FGI. |
 ### FGI Mimix Scaling Profile
 | Parameter | Default | Description |
 |-----------|---------|-------------|
-| **Use FGI Mimix Profile** | `false` | Dynamically scales `TRADING_LIMIT` by sentiment: bigger entries in fear, smaller in greed. |
+| **Use FGI Mimix Profile** | `false` | Dynamically scales `Trade Size Per Entry (USD notional)` by sentiment: bigger entries in fear, smaller in greed. |
 | **Multiplier: Extreme Fear** | `1.25` | Capital multiplier during Extreme Fear (0-24). |
 | **Multiplier: Fear** | `1.1` | Capital multiplier during Fear (25-44). |
 | **Multiplier: Neutral** | `1.0` | Capital multiplier during Neutral sentiment (45-54). |
@@ -345,7 +345,7 @@ Below are the key parameters configurable directly from the Gunbot GUI editor.
 | **Allow Orderflow Re-Entry** | `true` | Allow orderflow to increase position (DCA) if signal confirms. |
 | **Re-Entry DCA Spread (%)** | `0.5` | Required % move against position before DCA allowed. |
 | **Re-Entry DCA: Auto Spread** | `false` | Compute downward spread automatically from ATR. |
-| **Re-Entry DCA: Auto Spread TF** | `period` | Timeframe for automatic DCA spread (`period`, `long`, `daily`). |
+| **Re-Entry DCA: Auto Spread Timeframe** | `period` | Timeframe for automatic DCA spread (`period`, `long`, `daily`). |
 | **Re-Entry Scale Spread (%)** | `0.5` | Allow scaling up into profit (0 to disable). |
 | **Re-Entry Scale: Auto Spread** | `false` | Compute scaling spread automatically from ATR. |
 | **Scale Only After Partial Close** | `true` | Scaling blocked until at least one partial close has occurred. |
@@ -378,14 +378,14 @@ Below are the key parameters configurable directly from the Gunbot GUI editor.
 ### Smart S/R Bias
 | Parameter | Default | Description |
 |-----------|---------|-------------|
-| **Enable Smart S/R Bias** | `false` | Restricts new entries based on proximity to S/R zones. Near support → only LONG. Near resistance → only SHORT. Requires `SR_ENABLED: true`. |
+| **Enable Smart S/R Bias** | `false` | Restricts new entries based on proximity to S/R zones. Near support → only LONG. Near resistance → only SHORT. Requires `S/R Confluence` enabled. |
 | **Break Confirmation Candles** | `3` | Number of candles that must close on the other side of an S/R zone to confirm a breakout or breakdown. Until confirmed, entries in the breakout direction are blocked. |
 ### Experimental & Logging
 | Parameter | Default | Description |
 |-----------|---------|-------------|
-| **Enable Logging** | `true` | Show detailed strategy logs in the Gunbot console. |
-| **Dump Log** | `false` | Write full logs to disk (performance impact). |
-| **Love This Shizcoin** | `false` | Unlock extra aggressive entries on your most trusted pair. |
+| **Enable Console Logging** | `true` | Show detailed strategy logs in the Gunbot console. |
+| **Dump Log to File** | `false` | Write full logs to disk (performance impact). |
+| **Love this Coin** | `false` | Unlock extra aggressive entries on your most trusted pair. |
 ---
 ## 🔹 16. The OrderFlow Sidebar (Futures Edition)
 When you enable Orderflow Mode, the Gunbot sidebar replaces classic metrics with live derivatives diagnostics:
@@ -474,7 +474,7 @@ The bot is managing an open SHORT position, automatically scaling its base size 
 | **Trap protection** | None | Bull/bear trap detection |
 | **Session gating** | None | Institution Hours (scout or block) |
 | **Auto-compounding** | None | Compound Profits (cumulative PnL offset) |
-| **Cross-exchange signals** | None | `OF_SIGNAL_PAIR` + `OF_SIGNAL_EXCHANGE` |
+| **Cross-exchange signals** | None | `Signal Pair` + `Signal Exchange` |
 | **Emergency exit** | None | Kill Position (USD hard stop + trailing from peak uPnL) |
 | **AUTO direction logic** | SuperTrend default | Institutional Trend Mode (`sma200` / `supertrend` / `smacross`) |
 
@@ -482,13 +482,13 @@ The bot is managing an open SHORT position, automatically scaling its base size 
 
 ## 🔹 19. Tips & Best Practices for Futures
 
-- **Leverage is a multiplier of risk, not just profit.** The GA thresholds do not care about your leverage. If you run 20x, keep your `MIN_PROFIT` and DCA spreads wider. If you run 3x, you can scalp tighter.
+- **Leverage is a multiplier of risk, not just profit.** The GA thresholds do not care about your leverage. If you run 20x, keep your `Minimum ROE to Exit (%)` and DCA spreads wider. If you run 3x, you can scalp tighter.
 - **Max Re-Entries per S/R Level** — Set to 2 or 3. In Futures, stacking 8 entries at the exact same support level because of chop is how accounts blow up. Let the bot wait for the *next* structural level if the first one fails.
 - **Smart S/R Bias + S/R Confluence is the ultimate entry filter.** Confluence gates *where* to enter, Bias gates *which direction*. Together they ensure you're always trading the right side of the right zone — not guessing.
-- **Auto-ATR DCA is your friend.** In derivatives, fixed percentages (like 1%) mean nothing when BTC moves 5% in an hour. Use `ORDERFLOW_REBUY_DOWN_AUTO` mapped to the `long` (4h) timeframe to ensure your DCA net is cast at realistic volatility extremes.
+- **Auto-ATR DCA is your friend.** In derivatives, fixed percentages (like 1%) mean nothing when BTC moves 5% in an hour. Use `Re-Entry DCA: Auto Spread` mapped to the `long` (4h) timeframe to ensure your DCA net is cast at realistic volatility extremes.
 - **Start with `orderflow_scalp`** on major pairs (BTC, ETH, SOL). These have the thickest order books, giving the GA the best training data.
-- **On Hyperliquid, always configure a Signal Pair.** HL doesn't expose PTH. Point `OF_SIGNAL_PAIR` to the equivalent pair on OKX or Binance for full two-layer confirmation. The signal pair just needs to be cycling — a second Gunbot instance or a second active pair on the same instance both work.
-- **Kill Position is a safety net, not a strategy.** Set `KILL_POSITION_LOSS` at a level you'd genuinely accept as a max loss, not as a micro stop-loss. It closes at market. Reserve it for black swan protection, not normal DCA management.
+- **On Hyperliquid, always configure a Signal Pair.** HL doesn't expose PTH. Point `Signal Pair` to the equivalent pair on OKX or Binance for full two-layer confirmation. The signal pair just needs to be cycling — a second Gunbot instance or a second active pair on the same instance both work.
+- **Kill Position is a safety net, not a strategy.** Set `Kill Position Loss (USD)` at a level you'd genuinely accept as a max loss, not as a micro stop-loss. It closes at market. Reserve it for black swan protection, not normal DCA management.
 - **Institutional Trend Mode + AUTO works best on slow timeframes.** On `long` (4h) TF with `smacross`, direction flips once or twice a day at most. Combine with `orderflow_institutional` preset for a clean swing setup that only trades with the macro structure.
 - **Hyperliquid & dYdX v4 Native Support:** Both next-gen DEXes are fully supported with live Public Trade History (PTH) and order book depth. You get the ultimate, uncompromised OrderFlow experience with real tape confirmation.
 ---
