@@ -629,7 +629,7 @@ The bot is managing an open SHORT position, automatically scaling its base size 
 
 ## 🛍️ Get the Strategy
 
-> 🛒 **[Purchase Wick Magic Here](https://www.gunbot.com/devcommunity/wickmagic)**
+> 🛒 **[Purchase Wick Magic Here](https://www.gunbot.com/devcommunity/wickmagic-futures)**
 
 🛠 *To run this strategy on Hyperliquid/dYdX, you need a valid Gunbot Defi license.*
 
