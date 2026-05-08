@@ -28,7 +28,7 @@ Wick Magic Futures calculates this as an **imbalance score** from -1 (pure selli
 
 The order book shows *pending* orders. The PTH shows orders that have *already executed* — real trades that happened in the last 90 seconds.
 
-**Hyperliquid (Not for all pairs), Binance Futures, and Kraken Futures** all provide live, granular Public Trade History. Wick Magic Futures hooks directly into their WebSockets to read the live tape, cross-checking order book imbalances with real executed volume. If the book looks bullish but the tape shows aggressive sellers, the bot blocks the entry. *(Note: If you ever trade on an exchange without PTH, the GA gracefully falls back to pure order book training and continues to run with high accuracy).*
+**Hyperliquid, dYdX v4, Binance Futures, and Kraken Futures** all provide live, granular Public Trade History. Wick Magic Futures hooks directly into their WebSockets to read the live tape, cross-checking order book imbalances with real executed volume. If the book looks bullish but the tape shows aggressive sellers, the bot blocks the entry. *(Note: If you ever trade on an exchange without PTH, the GA gracefully falls back to pure order book training and continues to run with high accuracy).*
 
 ### 🔄 True Bidirectional Logic
 
@@ -224,8 +224,6 @@ Trail Distance (USD):             50   ← close if uPnL drops $50 from peak
 
 ```
 
-**Example:** Your position peaks at +$180 uPnL. Trail is $50. If uPnL then falls to +$130 or lower, the kill fires — locking in at least $130 in gains before the reversal continues. The hard stop remains active in parallel at all times.
-
 **Interaction with other features**
 
 - Kill Position runs **before** the OrderFlow check, trailing stop, partial sell logic, dump protection, and all other exits.
@@ -247,7 +245,52 @@ When disabled: `🔪 Kill Position    OFF`
 
 ---
 
-## 🔹 10. Institutional Trend Mode
+## 🔹 10. Liquidation Guard — Native Margin Protection
+
+*Your ultimate safety net against total position loss.*
+
+**What it is**
+
+The **Liquidation Guard** is a native safety mechanism designed specifically for the high-risk environment of Futures trading. While the Kill Position (Stop Loss) focuses on your PnL in USD, the Liquidation Guard monitors the **physical distance between the current market price and your Liquidation Price** provided directly by the exchange API.
+
+In Futures, if the market price touches your liquidation price, the exchange seizes the position and your margin is lost. This guard prevents that by force-closing the position before the exchange can intervene.
+
+**How it works**
+
+The bot continuously reads your `Liquidation Price` and compares it to the `Current Price`. If the gap between them narrows beyond your configured safety buffer, the bot triggers an immediate market exit.
+
+- **For a Long:** Triggered if price drops too close to the liquidation floor.
+- **For a Short:** Triggered if price rises too close to the liquidation ceiling.
+
+**Parameters**
+
+| Parameter | Default | Description |
+|-----------|---------|-------------|
+| **Enable Liquidation Guard** | `true` | Enables the real-time monitoring of the liquidation distance. |
+| **Liquidation Buffer (%)** | `30` | The "safety zone". If the price comes within 30% of the liquidation price, the guard fires. |
+
+**Why use a 30% Buffer?**
+
+In highly volatile markets (flash crashes or pumps), price can move faster than an API can report. A **30% buffer** ensures that even with slippage, high funding rates, or a sudden spike, the bot has enough "room" to execute the market order and save your remaining capital before the exchange's engine takes over.
+
+**Sidebar**
+
+You can monitor your risk levels in real-time via the sidebar:
+
+
+```
+
+🪢 Rekt Liq. Price    3105.42 (35.4% dist)
+🛡️ Liq. Limit (%)     30% (SAFE ✓)
+
+```
+
+- **Rekt Liq. Price:** Shows the actual liquidation price and how far away it is in percentage.
+- **Liq. Limit:** Compares your current distance to your configured buffer. If the distance is lower than the limit, the label will change to `⚠️ WARNING` or `🚨 TRIGGERED`.
+
+---
+
+## 🔹 11. Institutional Trend Mode
 
 *Let macro structure decide your direction. Then let OrderFlow decide your entry.*
 
@@ -292,13 +335,13 @@ If the required indicator values are not yet computed (e.g., bot just started an
 
 ---
 
-## 🔹 11. Futures Margin & Compound Profits
+## 🔹 12. Futures Margin & Compound Profits
 
 ### Native Exchange Telemetry & Funding
 
 Unlike Spot bots that guess your capital, Wick Magic Futures reads raw websocket data from exchanges like Hyperliquid, dYdX v4, Binance Futures, and Kraken Futures. It knows your exact **Account Margin Usage**, **Unrealized PnL**, and **natively includes accumulated funding fees** directly into the ROE calculations. What you see is your true net profitability.
 
-If your margin usage hits the danger zone (e.g., Liquidation Buffer: 20%), it hard-blocks all new entries to protect you from a margin call.
+If your margin usage hits the danger zone (e.g., Liquidation Buffer: 30%), it hard-blocks all new entries to protect you from a margin call.
 
 ### Compound Profits
 
@@ -310,7 +353,7 @@ Trade Size adjusts automatically based on cumulative realized PnL. Every time a 
 
 ---
 
-## 🔹 12. Dump & Pump Protection & Elastic Exits
+## 🔹 13. Dump & Pump Protection & Elastic Exits
 
 In Futures, holding a losing position while the market trends against you is fatal — whether you're **long in a dump** or **short in a pump**.
 
@@ -322,7 +365,7 @@ In Futures, holding a losing position while the market trends against you is fat
 
 ---
 
-## 🔹 13. Auto-ATR DCA (Dynamic Spread)
+## 🔹 14. Auto-ATR DCA (Dynamic Spread)
 
 Instead of guessing fixed percentage drops for your DCA (Re-Entry DCA Spread), Wick Magic Futures can look at the **Average True Range (ATR)**.
 
@@ -333,7 +376,7 @@ You can map this to the Period TF, Long TF, or Daily TF.
 
 ---
 
-## 🔹 14. OrderFlow Presets
+## 🔹 15. OrderFlow Presets
 
 Three profiles:
 
@@ -359,7 +402,7 @@ Full manual control. All parameters are user-defined from scratch — no preset 
 
 ---
 
-## 🔹 15. Editor Settings Reference
+## 🔹 16. Editor Settings Reference
 
 Below are the key parameters configurable directly from the Gunbot GUI editor, organized by section. Parameter names shown are the **GUI labels** users see in the editor.
 
@@ -408,7 +451,7 @@ Below are the key parameters configurable directly from the Gunbot GUI editor, o
 |-----------|---------|-------------|
 | **Leverage** | `3` | Leverage multiplier. Set to 0 for dynamic leverage (exchanges like Kraken Futures that set leverage automatically). Range: 1–50. |
 | **Enable Liquidation Guard** | `true` | Emergency-close the entire position if price nears the liquidation price. |
-| **Liquidation Buffer (%)** | `20` | Trigger emergency close if price is within this percentage of the liquidation price. Range: 2–50%. |
+| **Liquidation Buffer (%)** | `30` | Trigger emergency close if price is within this percentage of the liquidation price. Range: 2–50%. |
 | **Keep Minimum Position** | `false` | Always keep a minimum position size after partial closes. |
 | **Keep Min Value (USD notional)** | `0` | Minimum position notional to preserve. |
 | **Enable Kill Position (uPnL Stop)** | `false` | Master switch for the USD-based emergency exit. Closes the entire position at market if uPnL hits the configured threshold. Runs before all other logic on every tick. |
@@ -624,7 +667,7 @@ Below are the key parameters configurable directly from the Gunbot GUI editor, o
 
 ---
 
-## 🔹 16. The OrderFlow Sidebar (Futures Edition)
+## 🔹 17. The OrderFlow Sidebar (Futures Edition)
 
 When you enable Orderflow Mode, the Gunbot sidebar replaces classic metrics with live derivatives diagnostics:
 
@@ -680,7 +723,7 @@ When you enable Orderflow Mode, the Gunbot sidebar replaces classic metrics with
 
 ---
 
-## 🔹 17. Real Trade Examples (Long & Short)
+## 🔹 18. Real Trade Examples (Long & Short)
 
 Both of these examples reflect an aggressive 5m scalping configuration on Hyperliquid/dYdX (ETH-USD), utilizing **3x Leverage**, **~$20 notional base size**, and **Auto Spread DCA** (dynamically adapting to ATR volatility).
 
@@ -708,7 +751,7 @@ The bot is managing an open SHORT position, automatically scaling its base size 
 
 ---
 
-## 🔹 18. OrderFlow vs Classic Branch
+## 🔹 19. OrderFlow vs Classic Branch
 
 | Feature | Classic (TA) | OrderFlow Futures |
 |---------|-------------|-------------------|
@@ -725,11 +768,12 @@ The bot is managing an open SHORT position, automatically scaling its base size 
 | **Auto-compounding** | None | Compound Profits (cumulative PnL offset) |
 | **Cross-exchange signals** | None | Signal Pair + Signal Exchange |
 | **Emergency exit** | None | Kill Position (USD hard stop + trailing from peak uPnL) |
+| **Liquidation safety** | None | Liquidation Guard (percentage-based distance buffer) |
 | **AUTO direction logic** | SuperTrend default | Institutional Trend Mode (sma200 / supertrend / smacross) |
 
 ---
 
-## 🔹 19. Tips & Best Practices for Futures
+## 🔹 20. Tips & Best Practices for Futures
 
 - **Leverage is a multiplier of risk, not just profit.** The GA thresholds do not care about your leverage. If you run 20x, keep your Minimum Profit to Exit and DCA spreads wider. If you run 3x, you can scalp tighter.
 - **Max Re-Entries per S/R Level** — Set to 2 or 3. In Futures, stacking 8 entries at the exact same support level because of chop is how accounts blow up. Let the bot wait for the *next* structural level if the first one fails.
