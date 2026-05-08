@@ -28,7 +28,7 @@ Wick Magic Futures calculates this as an **imbalance score** from -1 (pure selli
 
 The order book shows *pending* orders. The PTH shows orders that have *already executed* — real trades that happened in the last 90 seconds.
 
-**Hyperliquid, dYdX v4, Binance Futures, and Kraken Futures** all provide live, granular Public Trade History. Wick Magic Futures hooks directly into their WebSockets to read the live tape, cross-checking order book imbalances with real executed volume. If the book looks bullish but the tape shows aggressive sellers, the bot blocks the entry. *(Note: If you ever trade on an exchange without PTH, the GA gracefully falls back to pure order book training and continues to run with high accuracy).*
+**Hyperliquid (Not for all pairs), Binance Futures, and Kraken Futures** all provide live, granular Public Trade History. Wick Magic Futures hooks directly into their WebSockets to read the live tape, cross-checking order book imbalances with real executed volume. If the book looks bullish but the tape shows aggressive sellers, the bot blocks the entry. *(Note: If you ever trade on an exchange without PTH, the GA gracefully falls back to pure order book training and continues to run with high accuracy).*
 
 ### 🔄 True Bidirectional Logic
 
