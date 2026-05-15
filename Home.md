@@ -267,11 +267,11 @@ The bot continuously reads your `Liquidation Price` and compares it to the `Curr
 | Parameter | Default | Description |
 |-----------|---------|-------------|
 | **Enable Liquidation Guard** | `true` | Enables the real-time monitoring of the liquidation distance. |
-| **Liquidation Buffer (%)** | `30` | The "safety zone". If the price comes within 30% of the liquidation price, the guard fires. |
+| **Liquidation Buffer (%)** | `20` | The "safety zone". If the price comes within 20% of the liquidation price, the guard fires. |
 
-**Why use a 30% Buffer?**
+**Why use a 20% Buffer?**
 
-In highly volatile markets (flash crashes or pumps), price can move faster than an API can report. A **30% buffer** ensures that even with slippage, high funding rates, or a sudden spike, the bot has enough "room" to execute the market order and save your remaining capital before the exchange's engine takes over.
+In highly volatile markets (flash crashes or pumps), price can move faster than an API can report. A **20% buffer** ensures that even with slippage, high funding rates, or a sudden spike, the bot has enough "room" to execute the market order and save your remaining capital before the exchange's engine takes over.
 
 **Sidebar**
 
@@ -281,7 +281,7 @@ You can monitor your risk levels in real-time via the sidebar:
 ```
 
 🪢 Rekt Liq. Price    3105.42 (35.4% dist)
-🛡️ Liq. Limit (%)     30% (SAFE ✓)
+🛡️ Liq. Limit (%)     20% (SAFE ✓)
 
 ```
 
@@ -341,7 +341,17 @@ If the required indicator values are not yet computed (e.g., bot just started an
 
 Unlike Spot bots that guess your capital, Wick Magic Futures reads raw websocket data from exchanges like Hyperliquid, dYdX v4, Binance Futures, and Kraken Futures. It knows your exact **Account Margin Usage**, **Unrealized PnL**, and **natively includes accumulated funding fees** directly into the ROE calculations. What you see is your true net profitability.
 
-If your margin usage hits the danger zone (e.g., Liquidation Buffer: 30%), it hard-blocks all new entries to protect you from a margin call.
+If your margin usage hits the danger zone (e.g., Liquidation Buffer: 20%), it hard-blocks all new entries to protect you from a margin call.
+
+**Unified Accounts & Multi-Collateral**
+
+Some exchanges allow you to use non-USD assets as margin for Futures positions. Wick Magic Futures natively supports this:
+
+- **Hyperliquid (Unified Account):** If your account is set to Unified mode, your spot USDC balance is automatically available as collateral for perps positions. The strategy reads both your perps and spot balances via the Hyperliquid API, combining them into a single real available margin figure. No manual transfers needed — if you hold USDC in spot, it backs your futures trades.
+- **Kraken Futures (Multi-Collateral):** Kraken Futures allows you to use BTC, ETH, EUR, and other assets as margin alongside USD. The strategy connects via a dedicated real-time WebSocket feed that reads your full multi-collateral balance across all assets. Your configured **Total Capital** acts as a per-pair allocation cap, while the WebSocket provides the real margin ceiling from your entire portfolio.
+- **Binance Futures:** The strategy reads your native margin and position data directly from the Binance Futures API. Standard USDT-margined and USDC-margined contracts are fully supported.
+
+> **Tip:** On exchanges where Gunbot cannot see your full collateral (e.g., non-USD assets on Kraken Futures, or spot USDC on Hyperliquid Unified Accounts), set your **Total Capital** to match your total available margin in USD. The strategy uses it as the effective margin budget.
 
 ### Compound Profits
 
@@ -378,7 +388,7 @@ You can map this to the Period TF, Long TF, or Daily TF.
 
 ## 🔹 15. OrderFlow Presets
 
-Three profiles:
+Five profiles:
 
 ### `orderflow_scalp`
 
@@ -396,6 +406,14 @@ Slower, higher-conviction entries. 15m candles. Designed for quality setups duri
 - Wider trailing range, higher profit targets.
 - Dump/Pump Protection enabled.
 
+### `orderflow_krakenfutures_full`
+
+Designed for Kraken Futures traders with multi-collateral portfolios (USD, BTC, ETH, EUR, etc.). The strategy dynamically reads your true available margin in real time via a dedicated WebSocket connection and uses it as your trading budget. Your configured **Total Capital** acts as a per-pair allocation cap, while the live WebSocket data provides the real margin ceiling. Ideal for traders who hold diversified collateral and want the strategy to see their full portfolio value without manual USD conversions.
+
+### `orderflow_krakenfutures_btc`
+
+Built for Kraken Futures traders who hold and think in BTC. Set your **Total Capital** and **Trade Size** directly in Bitcoin — the strategy auto-converts to USD in the background using the live BTC price for precise position sizing. Sidebar metrics (Total Capital, Margin Available, Trading Limit, PnL) display natively in BTC.
+
 ### `customized`
 
 Full manual control. All parameters are user-defined from scratch — no preset values are applied. Use this when you want to build your own configuration from the ground up.
@@ -410,13 +428,13 @@ Below are the key parameters configurable directly from the Gunbot GUI editor, o
 
 | Parameter | Default | Description |
 |-----------|---------|-------------|
-| **Strategy Preset** | `orderflow_scalp` | Choose a preset profile (`orderflow_scalp`, `orderflow_institutional`, or `customized`). Automatically adjusts internal logic. |
-| **Total Capital (USD)** | `1000` | Total margin capital this pair can use. Preserved across presets. |
+| **Strategy Preset** | `orderflow_scalp` | Choose a preset profile (`orderflow_scalp`, `orderflow_institutional`, `orderflow_krakenfutures_full`, `orderflow_krakenfutures_btc`, or `customized`). Automatically adjusts internal logic. |
+| **Total Capital (USD)** | `1000` | Total margin capital this pair can use. Preserved across presets. For Kraken Futures with multi-collateral or Hyperliquid Unified Accounts: set this to your total available margin value in USD — the strategy uses it as the effective margin budget when non-USD collateral is not directly visible to Gunbot. |
 | **Trade Size Per Entry (USD notional)** | `25` | Notional amount used for each individual entry. Actual margin used depends on leverage. |
 | **Compound Profits** | `false` | Automatically adjusts Trade Size after each completed full close by adding/subtracting realized PnL. Hard floor at 25% of base value. |
 | **Warmup Sampling** | `true` | Blocks new Orderflow entries until enough GA calibration samples are collected (default 120–180 samples). |
 | **Compound Profits (Classic TA)** | `false` | Same as Compound Profits but for the classic TA entry branch. |
-| **Futures Exchange** | `hyperliquid` | Select the futures exchange: `hyperliquid`, `dydx4`, `binancefutures`. Tells the strategy which adapter to use for reading native position data. (*Kraken Futures support in Beta — coming soon.*) |
+| **Futures Exchange** | `hyperliquid` | Select the futures exchange: `hyperliquid`, `dydx`, `binancefutures`, `krakenfutures`. Tells the strategy which adapter to use for reading native position data. |
 
 ### Essential Strategy Settings
 
@@ -451,7 +469,7 @@ Below are the key parameters configurable directly from the Gunbot GUI editor, o
 |-----------|---------|-------------|
 | **Leverage** | `3` | Leverage multiplier. Set to 0 for dynamic leverage (exchanges like Kraken Futures that set leverage automatically). Range: 1–50. |
 | **Enable Liquidation Guard** | `true` | Emergency-close the entire position if price nears the liquidation price. |
-| **Liquidation Buffer (%)** | `30` | Trigger emergency close if price is within this percentage of the liquidation price. Range: 2–50%. |
+| **Liquidation Buffer (%)** | `20` | Trigger emergency close if price is within this percentage of the liquidation price. Range: 2–50%. |
 | **Keep Minimum Position** | `false` | Always keep a minimum position size after partial closes. |
 | **Keep Min Value (USD notional)** | `0` | Minimum position notional to preserve. |
 | **Enable Kill Position (uPnL Stop)** | `false` | Master switch for the USD-based emergency exit. Closes the entire position at market if uPnL hits the configured threshold. Runs before all other logic on every tick. |
@@ -466,6 +484,8 @@ Below are the key parameters configurable directly from the Gunbot GUI editor, o
 | **Enable Hard Stop** | `false` | Closes a portion of the position once capital usage threshold is reached. |
 | **Usage Threshold (%)** | `90` | Percent of capital used to trigger reduction. Options: 65, 70, 75, 80, 85, 90. |
 | **Hard Reduction (%)** | `20` | Portion of position to close when triggered. Options: 20, 30, 40, 50, 70, 80, 90. |
+
+> **How Smart Capital measures usage:** Capital usage is calculated based on your **actual margin committed** to the position — not the full notional value. For example, with 5x leverage and a $200 notional position, your real margin is $40. Smart Capital compares that $40 against your configured Total Capital to determine your usage percentage. This ensures the threshold fires accurately regardless of your leverage level.
 
 ### Orderflow Mode
 
@@ -673,7 +693,7 @@ When you enable Orderflow Mode, the Gunbot sidebar replaces classic metrics with
 
 | Tile | Description |
 |------|-------------|
-| **🎯 Wick Magic v1.2.2** | Active branch: `🌊 OrderFlow (SHORT/LONG)` |
+| **🎯 Wick Magic v1.2.6** | Active branch: `🌊 OrderFlow (SHORT/LONG)` |
 | **ROC (annualized)** | Annualized return on capital since the pair started trading |
 | **🌊 Signal** | Current OB direction: `BULLISH` / `BEARISH` / `NEUTRAL` |
 | **⚖️ Imbalance** | Normalized imbalance score `[-1..+1]` |
@@ -699,7 +719,7 @@ When you enable Orderflow Mode, the Gunbot sidebar replaces classic metrics with
 | **⚡ MIMIX Active** | Effective trading limit after MIMIX multiplier |
 | **🕯️ Heikin Color** | Current Heikin Ashi candle color: `green` / `red` |
 | **🏦 Total Capital** | Configured capital limit for this pair |
-| **💼 Used Capital** | Capital currently committed to open positions |
+| **💼 Used Capital** | Actual margin committed to open positions (not notional). Accurate across all leverage modes. |
 | **📊 Capital Used (%)** | Percentage of total capital in use |
 | **🤖 Smart Capital** | `ACTIVE` / `OFF` — hard stop triggered state |
 | **📈 Realized P&L** | Cumulative realized profit for this pair |
@@ -709,6 +729,7 @@ When you enable Orderflow Mode, the Gunbot sidebar replaces classic metrics with
 | **🛡️ Liq. Limit (%)** | Distance to liquidation vs configured threshold |
 | **⚠️ Margin Usage** | Global Account Margin Usage direct from exchange API |
 | **🕒 Days Trading** | How many days this pair has been running |
+| **💰 Position margin** | Actual margin committed to the current position (notional divided by leverage). Shows your real collateral exposure. |
 | **💵 Margin available** | Available margin for new positions |
 | **📦 Position size** | Current open position size in quote currency |
 | **📊 Avg Volume** | Average candle volume (used for volume gating) |
@@ -783,7 +804,8 @@ The bot is managing an open SHORT position, automatically scaling its base size 
 - **On Hyperliquid, always configure a Signal Pair.** HL doesn't expose PTH. Point Signal Pair to the equivalent pair on OKX or Binance for full two-layer confirmation. The signal pair just needs to be cycling — a second Gunbot instance or a second active pair on the same instance both work.
 - **Kill Position is a safety net, not a strategy.** Set Kill Position Loss (USD) at a level you'd genuinely accept as a max loss, not as a micro stop-loss. It closes at market. Reserve it for black swan protection, not normal DCA management.
 - **Institutional Trend Mode + AUTO works best on slow timeframes.** On `long` (4h) TF with `smacross`, direction flips once or twice a day at most. Combine with `orderflow_institutional` preset for a clean swing setup that only trades with the macro structure.
-- **Supported Exchanges:** Hyperliquid (Final), dYdX v4 (Final), and Binance Futures (Final) are fully supported with live PTH and order book depth. Kraken Futures support is in Beta and will be available soon. You get the ultimate, uncompromised OrderFlow experience with real tape confirmation on all supported venues.
+- **Supported Exchanges:** Hyperliquid (Final), dYdX v4 (Final), Binance Futures (Final), and Kraken Futures (Beta) are supported with live PTH and order book depth. Kraken Futures connects via a dedicated real-time WebSocket feed for multi-collateral margin reading — no REST polling, no rate limits. You get the ultimate, uncompromised OrderFlow experience with real tape confirmation on all supported venues.
+- **Unified Accounts & Multi-Collateral:** On Hyperliquid, if you hold USDC in Spot and use a Unified Account, it automatically serves as collateral for your perps positions — no transfers needed. On Kraken Futures, BTC/ETH/EUR and other assets count as margin. Use the `orderflow_krakenfutures_full` preset for dynamic collateral reading, or `orderflow_krakenfutures_btc` if you configure in BTC.
 
 ---
 
