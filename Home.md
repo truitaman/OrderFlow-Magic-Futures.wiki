@@ -121,10 +121,10 @@ The biggest quality-of-life addition to date. Every supported exchange now strea
 
 | Exchange | Feed | Settlement | Extras |
 |---|---|---|---|
-| Hyperliquid | WebSocket `activeAssetCtx` | 1h | Cumulative funding since open |
-| dYdX v4 | WebSocket `v4_markets` | 1h | Oracle price, cumulative funding |
+| Hyperliquid | WebSocket | 1h | Cumulative funding since open |
+| dYdX v4 | WebSocket | 1h | Oracle price, cumulative funding |
 | Binance Futures | REST poll every 30s | 8h | Mark price, next settlement |
-| Kraken Futures | WebSocket `ticker` | 1h | Live rate + next period prediction |
+| Kraken Futures | WebSocket | 1h | Live rate + next period prediction |
 
 **Funding Rate Guard** — configure a maximum annualized rate (e.g. 300%). When the live rate exceeds it, all entries and DCA are blocked. Exits are never affected. Rates are normalized to APR across all exchanges for a fair comparison regardless of settlement frequency.
 
