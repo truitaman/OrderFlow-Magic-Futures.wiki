@@ -977,12 +977,12 @@ The bot is managing an open SHORT position, automatically scaling its base size 
 | **Dump/Pump protection** | None | Lowers profit floor during confirmed adverse pressure |
 | **Trap protection** | None | Bull/bear trap detection |
 | **Session gating** | None | Institution Hours (scout or block) |
-| **Auto-compounding** | None | Compound Profits (cumulative PnL offset) |
+| **Auto-compounding** | Compound Profits (cumulative PnL offset) | Compound Profits (cumulative PnL offset) |
 | **Cross-exchange signals** | None | Signal Pair + Signal Exchange |
-| **Emergency exit** | None | Kill Position (USD hard stop + trailing from peak uPnL + flat TP) |
-| **Liquidation safety** | None | Liquidation Guard (percentage-based distance buffer) |
-| **AUTO direction logic** | SuperTrend default | Institutional Trend Mode (sma200 / supertrend / smacross) |
-| **Funding awareness** | None | Live rate, countdown, cumulative carry cost, annualized Guard |
+| **Emergency exit** | Kill Position (USD hard stop + trailing from peak uPnL + flat TP) | Kill Position (USD hard stop + trailing from peak uPnL + flat TP) |
+| **Liquidation safety** | Liquidation Guard (percentage-based distance buffer) | Liquidation Guard (percentage-based distance buffer) |
+| **AUTO direction logic** | Institutional Trend Mode (sma200 / supertrend / smacross) | Institutional Trend Mode (sma200 / supertrend / smacross) |
+| **Funding awareness** | Live rate, countdown, cumulative carry cost, annualized Guard | Live rate, countdown, cumulative carry cost, annualized Guard |
 
 ---
 
