@@ -1011,7 +1011,7 @@ The bot is managing an open SHORT position, automatically scaling its base size 
 
 🛠 *To run this strategy on Hyperliquid/dYdX, you need a valid Gunbot Defi license.*
 
-* Upgrade to Defi from Standard License – $190 → [Purchase here](https://checkout.gunbot.com/crazymop/promoStandardToDefi)
-* Upgrade to Defi from Pro License – $100 → [Purchase here](https://checkout.gunbot.com/crazymop/promoProToDefi)
+* Upgrade to Defi from Standard License – $160 → [Purchase here](https://checkout.gunbot.com/crazymop/promoStandardToDefi)
+* Upgrade to Defi from Pro License – $70 → [Purchase here](https://checkout.gunbot.com/crazymop/promoProToDefi)
 
 🔑 Grab Gunbot Defi at [gunbot.com](https://checkout.gunbot.com/crazymop/ultimate)
