@@ -63,11 +63,15 @@ This prevents trading false breakouts where price spikes through a level and imm
 **Requires S/R Confluence enabled** — Smart S/R Bias reads from the same multi-timeframe confluence engine.
 ---
 ## 🔹 5. Bull & Bear Trap Detection
+
+### How It Works
 Markets fake moves to liquidate high-leverage traders. A **bull trap** is a sharp push upward that quickly reverses. A **bear trap** is a sudden drop that quickly bounces back.
-Wick Magic cross-checks the order book shape against the actual tape. If a trap is detected, the entry is blocked.
+Wick Magic cross-checks the order book shape against the actual tape. If the book is showing one direction but real executed trades contradict it, the entry is blocked before you get caught in the fake move.
 You'll see `🪤 Trap guard: CLEAR` or `🐻 Bear trap` live in the sidebar.
 ---
 ## 🔹 6. Institutional Absorption
+
+### What It Detects
 When large market makers defend a price level, they absorb incoming pressure without allowing the price to break. This shows up as:
 - High volume pushing against a level.
 - Price is barely moving.
@@ -75,6 +79,8 @@ When large market makers defend a price level, they absorb incoming pressure wit
 Wick Magic detects this pattern and uses it as **extra confirmation** for entries. Best used on major pairs (BTC, ETH, SOL) where institutional liquidity is thick.
 ---
 ## 🔹 7. Institution Hours
+
+### Session Gating Logic
 Crypto trades 24/7, but institutional volume isn't evenly distributed. The bulk of real order flow concentrates during the **London session** through the **New York close** (7–21 UTC). Outside those hours, order books are thinner, and spoofing is common.
 - **Scout mode** (default off-hours) — entries are still possible, but the conviction bar is raised. The orderflow threshold is multiplied by 1.4x (40% stricter) and Institutional Absorption detection is forced on. Only the cleanest, highest-conviction signals get through.
 - **Block mode** — zero entries allowed outside of institutional hours. Safe and simple.
@@ -106,7 +112,8 @@ The `@ binanceFutures` suffix only appears when the signal exchange differs from
 ---
 ## 🔹 9. Kill Position — USD Hard Stop & Trailing Stop
 *Your last line of defence. Independent of everything. Always watching.*
-**What it is**
+
+### What It Is
 Kill Position is an emergency exit mechanism that monitors your **unrealized PnL in USD** on every strategy tick, independently of all other logic — trend state, OF signal, DCA counter, cooldowns, nothing affects it. If the position hits the configured threshold, it closes immediately at market.
 It is not a stop-loss in the traditional sense. It does not interact with the normal exit path. It runs **first**, before any other check, and returns immediately after closing. Think of it as a circuit breaker.
 The uPnL value is read **directly from the exchange adapter** (Hyperliquid, dYdX, Binance, Kraken) — it already includes accumulated funding fees. This is your true net exposure at the time of the check, not a guessed calculation.
@@ -145,28 +152,49 @@ When disabled: `🔪 Kill Position    OFF`
 ---
 ## 🔹 10. Liquidation Guard — Native Margin Protection
 *Your ultimate safety net against total position loss.*
-**What it is**
-The **Liquidation Guard** is a native safety mechanism designed specifically for the high-risk environment of Futures trading. While the Kill Position (Stop Loss) focuses on your PnL in USD, the Liquidation Guard monitors the **physical distance between the current market price and your Liquidation Price** provided directly by the exchange API.
-In Futures, if the market price touches your liquidation price, the exchange seizes the position and your margin is lost. This guard prevents that by force-closing the position before the exchange can intervene.
-**How it works**
-The bot continuously reads your `Liquidation Price` and compares it to the `Current Price`. If the gap between them narrows beyond your configured safety buffer, the bot triggers an immediate market exit.
-- **For a Long:** Triggered if price drops too close to the liquidation floor.
-- **For a Short:** Triggered if price rises too close to the liquidation ceiling.
-**Parameters**
+
+### What It Is
+The **Liquidation Guard** is a native safety mechanism designed specifically for the high-risk environment of Futures trading. While Kill Position focuses on your PnL in USD, the Liquidation Guard focuses on something more fundamental: **how far away are you from losing your entire margin?**
+
+In Futures, every position has a **Liquidation Price** — the exact price at which the exchange will forcibly close your position and seize your collateral. If the market ever reaches that price, your margin is gone. The Liquidation Guard prevents this by closing your position automatically before you ever get there.
+
+### How It Works
+
+The bot reads your Liquidation Price directly from the exchange API on every tick and compares it to the current market price. When the gap between them shrinks below your configured safety buffer, it fires an immediate market close.
+
+**Direction-aware:**
+- **Long position:** Your liquidation price is *below* your entry. The guard fires if price drops too close to that floor.
+- **Short position:** Your liquidation price is *above* your entry. The guard fires if price rises too close to that ceiling.
+
+Think of the buffer as a safety corridor. The exchange will liquidate you at 0% distance. You're telling the bot to get out at 20% distance — giving you a comfortable margin for slippage, API latency, and volatility spikes.
+
+### Parameters
+
 | Parameter | Default | Description |
 |-----------|---------|-------------|
-| **Enable Liquidation Guard** | `true` | Enables the real-time monitoring of the liquidation distance. |
-| **Liquidation Buffer (%)** | `20` | The "safety zone". If the price comes within 20% of the liquidation price, the guard fires. |
-**Why use a 20% Buffer?**
-In highly volatile markets (flash crashes or pumps), price can move faster than an API can report. A **20% buffer** ensures that even with slippage, high funding rates, or a sudden spike, the bot has enough "room" to execute the market order and save your remaining capital before the exchange's engine takes over.
-**Sidebar**
-You can monitor your risk levels in real-time via the sidebar:
+| **Enable Liquidation Guard** | `true` | Activates real-time liquidation distance monitoring. |
+| **Liquidation Buffer (%)** | `20` | Minimum allowed distance between current price and liquidation price. If the gap drops below this %, the guard fires immediately. |
+
+### Why 20%?
+
+In highly volatile markets — flash crashes, sudden pumps — price can move faster than an API can report. A 20% buffer gives the bot enough room to:
+1. Detect the danger zone
+2. Submit the market order
+3. Get it filled
+
+...before the exchange's own liquidation engine activates. In calmer markets you'll rarely get close to it. In extreme conditions, it can be the difference between a controlled exit and a total margin wipe.
+
+> **Tip:** On high-leverage setups (10x+), consider increasing the buffer to 30–40%. The higher your leverage, the closer your liquidation price is to your entry, and the faster price can close that gap.
+
+### Sidebar
+
 ```
-🪢 Rekt Liq. Price    3105.42 (35.4% dist)
-🛡️ Liq. Limit (%)     20% (SAFE ✓)
+🪢 Rekt Liq. Price    3105.42   (35.4% away)
+🛡️ Liq. Limit (%)     20%       SAFE ✓
 ```
-- **Rekt Liq. Price:** Shows the actual liquidation price and how far away it is in percentage.
-- **Liq. Limit:** Compares your current distance to your configured threshold. If the distance is lower than the limit, the label will change to `⚠️ WARNING` or `🚨 TRIGGERED`.
+
+- **Rekt Liq. Price** — Your actual liquidation price from the exchange, with the current percentage distance shown in real time.
+- **Liq. Limit** — Your configured buffer vs current distance. Changes to `⚠️ WARNING` when distance is getting close, and `🚨 TRIGGERED` the moment the guard fires.
 ---
 ## 🔹 11. Funding Rate Intelligence 💸
 *The hidden tax of Futures trading — now fully visible and actively managed.*
@@ -209,10 +237,10 @@ Wick Magic Futures v1.2.7 adds **native, real-time Funding Rate monitoring** for
 
 | Exchange | Data Source | Settlement Frequency | What's Shown |
 |---|---|---|---|
-| **Hyperliquid** | WebSocket `activeAssetCtx` | Every 1 hour | Rate per 1h, Mark Price, Cumulative Funding since position open, Next settlement countdown |
-| **dYdX v4** | WebSocket `v4_markets` | Every 1 hour | Next funding rate prediction (oracle-derived), Oracle Price, Next settlement countdown |
-| **Binance Futures** | REST polling `/premiumIndex` (every 30s) | Every 8 hours | Rate per 8h, Mark Price, Next settlement countdown |
-| **Kraken Futures** | WebSocket `ticker` | Every 1 hour | Current rate + next period prediction, Mark Price, Next settlement countdown |
+| **Hyperliquid** | WebSocket | Every 1 hour | Rate per 1h, Mark Price, Cumulative Funding since position open, Next settlement countdown |
+| **dYdX v4** | WebSocket | Every 1 hour | Next funding rate prediction (oracle-derived), Oracle Price, Next settlement countdown |
+| **Binance Futures** | REST polling (every 30s) | Every 8 hours | Rate per 8h, Mark Price, Next settlement countdown |
+| **Kraken Futures** | WebSocket | Every 1 hour | Current rate + next period prediction, Mark Price, Next settlement countdown |
 
 **Why WebSocket and not REST?**
 REST polling introduces latency and rate-limit risk. The Hyperliquid, dYdX v4, and Kraken adapters all maintain persistent WebSocket connections already open for order book reading. Funding rate data is piggybacked on those same connections at zero extra cost — no new connections, no rate limits, no lag. Binance uses a lightweight REST poll because their Futures WebSocket pushes fragmented frames that require reassembly; 30-second polling is more than sufficient given that Binance settles every 8 hours.
@@ -254,7 +282,7 @@ For **Kraken Futures**:
 - 🟢 **Green** — Negative rate. Shorts pay Longs (or rate is very low/near zero). Favorable for Long holders.
 - 🔴 **Red** — Positive rate. Longs pay Shorts. Costly environment for Long positions.
 
-> **Note on Cumulative Funding:** Hyperliquid and dYdX v4 expose the cumulative funding paid/received **since the current position was opened**. This is displayed in the sidebar as `Cum. Funding` and shows whether funding has been a net positive or negative contributor to your position PnL. On Binance Futures, this value is not available via the API (Binance only exposes funding through account-level ACCOUNT_UPDATE events, not position-level history) — so `Cum. Funding` is not shown for Binance.
+> **Note on Cumulative Funding:** Hyperliquid and dYdX v4 expose the cumulative funding paid/received **since the current position was opened**. This is displayed in the sidebar as `Cum. Funding` and shows whether funding has been a net positive or negative contributor to your position PnL. On Binance Futures, this value is not available via the API — so `Cum. Funding` is not shown for Binance.
 
 ---
 
@@ -737,13 +765,13 @@ The bot is managing an open SHORT position, automatically scaling its base size 
 - **Institutional Trend Mode + AUTO works best on slow timeframes.** On `long` (4h) TF with `smacross`, direction flips once or twice a day at most. Combine with `orderflow_institutional` preset for a clean swing setup that only trades with the macro structure.
 - **Watch the Funding Rate tile before entering.** If you're about to open a Long and the funding rate is +0.15%/h (annualized ~1,314%), you're entering a trade where every single hour costs you 0.15% of notional. That's fine for a scalp that lasts 20 minutes. It's catastrophic for a swing trade held overnight.
 - **Use negative funding as a signal, not just a perk.** High negative funding (shorts paying longs) means the market is heavily short-biased. On a strongly negative-funding day, any bullish OF signal is doubly confirmed — the crowd is short, the book shows buying pressure, and you're getting paid to be Long.
-- **Enable Funding Rate Guard on Long-biased strategies.** Set `Max Annualized Funding Rate` to 300–400%. During a bull frenzy when everyone is piling into longs, the Guard silently sits out — then resumes as soon as the crowd unwinds. On Short-biased strategies (or `auto` mode where the bot picks direction independently), consider disabling it or setting it very high.
+- **Enable Funding Rate Guard on Long-biased strategies.** Set `Max Annualized Funding Rate` to 300–400%. During a bull frenzy when everyone is piling into longs, the Guard silently sits out — then resumes as soon as the crowd unwinds. On Short-biased strategies (or `auto` mode, where the bot picks direction independently), consider disabling it or setting it very high.
 - **Kraken Futures traders: watch the `🔮 Next Funding Est.` tile.** Kraken predicts the next period's rate in real time from live order book data. If the estimate is spiking before settlement, you can decide to delay your next entry until after the settlement clears — especially useful if you're about to add a DCA lot.
-- **Supported Exchanges:** Hyperliquid (Final), dYdX v4 (Final), Binance Futures (Final), and Kraken Futures (Final) are supported with live PTH, order book depth, and native Funding Rate telemetry. All four deliver real-time funding data via dedicated WebSocket connections (Binance via 30s REST). You get the ultimate, uncompromised OrderFlow experience with real tape confirmation on all supported venues.
+- **Supported Exchanges:** Hyperliquid (Final), dYdX v4 (Final), Binance Futures (Final), and Kraken Futures (Final) are supported with live PTH, order book depth, and native Funding Rate telemetry. All four deliver real-time funding data via dedicated WebSocket connections (Binance via 30s REST poll). You get the ultimate, uncompromised OrderFlow experience with real tape confirmation on all supported venues.
 - **Unified Accounts & Multi-Collateral:** On Hyperliquid, if you hold USDC in Spot and use a Unified Account, it automatically serves as collateral for your perps positions — no transfers needed. On Kraken Futures, BTC/ETH/EUR and other assets count as margin. Use the `orderflow_krakenfutures_full` preset for dynamic collateral reading, or `orderflow_krakenfutures_btc` if you configure in BTC.
 ---
 ## 🛍️ Get the Strategy
-> 🛒 **[Purchase Wick Magic Futures Here](https://www.gunbot.com/devcommunity/wickmagic-futures)**
+> 🛒 **[Purchase Wick Magic Here](https://www.gunbot.com/devcommunity/wickmagic-futures)**
 🛠 *To run this strategy on Hyperliquid/dYdX, you need a valid Gunbot Defi license.*
 * Upgrade to Defi from Standard License – $190 → [Purchase here](https://checkout.gunbot.com/crazymop/promoStandardToDefi)
 * Upgrade to Defi from Pro License – $100 → [Purchase here](https://checkout.gunbot.com/crazymop/promoProToDefi)
