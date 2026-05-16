@@ -1,431 +1,402 @@
 # 🌊 OrderFlow Magic Futures
-
 **Entries driven by real market pressure. Not candles. Not RSI. The actual order book.**
 *Read what institutions are doing. Trade alongside them with native derivatives precision.*
-
 ---
-
 ## 🔹 1. What is OrderFlow Trading in Futures?
-
 Most trading strategies read **candles** — they look at where the price has been and try to predict where it goes next. That's called technical analysis.
-
 OrderFlow is different. Instead of looking at the past, it looks at **what is happening right now** in the live market.
-
 On high-performance Futures exchanges like Hyperliquid, dYdX v4, Binance Futures, and Kraken Futures, there are two live data sources:
-
 ### 📖 The Live Order Book
-
 The order book is a real-time list of all pending Long (Bid) and Short (Ask) orders on the exchange. Think of it like a two-sided auction:
-
 - The **bid side** = buyers waiting to go Long or close Shorts.
 - The **ask side** = sellers waiting to go Short or close Longs.
-
 When there are significantly more buyers than sellers by volume, the market has **bullish pressure**. When sellers dominate, it puts **bearish pressure** on the market.
-
 Wick Magic Futures calculates this as an **imbalance score** from -1 (pure selling pressure) to +1 (pure buying pressure). This is your core sniper signal.
-
 ### 🔬 Public Trade History (PTH) & Tape Confirmation
-
 The order book shows *pending* orders. The PTH shows orders that have *already executed* — real trades that happened in the last 90 seconds.
-
 **Hyperliquid, dYdX v4, Binance Futures, and Kraken Futures** all provide live, granular Public Trade History. Wick Magic Futures hooks directly into their WebSockets to read the live tape, cross-checking order book imbalances with real executed volume. If the book looks bullish but the tape shows aggressive sellers, the bot blocks the entry. *(Note: If you ever trade on an exchange without PTH, the GA gracefully falls back to pure order book training and continues to run with high accuracy).*
-
 ### 🔄 True Bidirectional Logic
-
 Because this is Futures, the OrderFlow engine understands direction:
-
 - **Going Long:** You want a bullish OB imbalance (+). You fear hitting resistance levels. You DCA when price drops.
 - **Going Short:** You want a bearish OB imbalance (-). You fear hitting support levels. You DCA when price rises.
-
 The bot handles this inversion automatically. It doesn't just reverse the math; it reverses the market psychology.
-
 ---
-
 ## 🔹 2. The Machine Learning Engine
-
 One of the most powerful parts of the OrderFlow Magic is that it **calibrates itself autoMagically** using a custom Genetic Algorithm (GA).
-
 ### What is a Genetic Algorithm?
-
 Instead of hard-coding "buy when imbalance > 0.35", the algorithm:
-
 1. Creates a **population of candidate thresholds** (e.g., 60 random buy/sell threshold pairs).
 2. Tests each candidate against the last 200–2000 real candle samples for this specific pair.
 3. **Scores each candidate** — did it correctly predict the next candle direction?
 4. **Selects the best performers**, breeds them, and runs again.
 5. After 220 generations, the best-performing threshold pair becomes the live trading threshold.
-
 This means on `ETH-USD` the GA might settle on `buyTh: 0.52` while on `BTC-USD` it settles on `buyTh: 0.38`. No manual tuning needed. It recalibrates every 4 hours, or instantly if ATR volatility shifts.
-
 **What you see in the sidebar:**
 - `🧬 GA samples` — how many candles have been collected for training.
 - `🟢 Buy threshold` — the GA's current calibrated entry level.
 - `🔴 Sell threshold` — the GA's current calibrated exit level.
-
 **Warmup Sampling**
-
 When you add a brand new pair, the GA starts with zero samples. By default, **Warmup Sampling** is enabled — this blocks new orderflow entries until enough calibration samples have been collected (default 120–180 samples). This ensures your very first trade fires with properly calibrated thresholds, not blind guesses.
-
 ---
-
 ## 🔹 3. Support & Resistance Confluence (Futures Adapted)
-
 Even with a perfect orderflow signal, entering in the middle of nowhere is reckless. Wick Magic adds a **multi-timeframe S/R gate**.
-
 When S/R Confluence is enabled, orderflow entries are only allowed when the price is **near one of these confirmed zones**. But because this is Futures, it protects you bidirectionally:
-
 - **In a Long:** It will **block** you from opening a long if you are right underneath an HTF Resistance.
 - **In a Short:** It will **block** you from opening a short if you are right on top of an HTF Support.
-
 **S/R Zone Exhaustion (The DCA Shield)**
-
 When price oscillates around the same support/resistance zone, the orderflow signal can fire multiple re-entries (DCA) at essentially the same price. You end up stacking leverage without any real progression.
-
 **Max Re-Entries per S/R Level** solves this. Once you exhaust your allowed entries at a specific price band, new re-entries are blocked until price reaches the **next distinct structural level**.
-
 ---
-
 ## 🔹 4. Smart S/R Bias (Direction Gate)
-
 Standard S/R Confluence only gates *whether* to enter near a zone. **Smart S/R Bias** goes one step further — it gates *which direction* you can enter based on where price is relative to the zone.
-
 **How it works**
-
 | Price position | Zone type | Bias | Effect |
 |---|---|---|---|
 | Above a support zone | Support | **LONG only** | SHORT entries blocked |
 | Below a support zone (confirmed break) | Support → Resistance | **SHORT only** | LONG entries blocked |
 | Below a resistance zone | Resistance | **SHORT only** | LONG entries blocked |
 | Above a resistance zone (confirmed break) | Resistance → Support | **LONG only** | SHORT entries blocked |
-
 **Break Confirmation**
-
 A price crossing a zone is **not enough** to flip bias. The bot waits until **N candles have fully closed** on the other side of the zone before considering the break confirmed. Until then, entries in the breakout direction are blocked (ambiguous zone).
-
 This prevents trading false breakouts where price spikes through a level and immediately reverses.
-
 **Rules applied to new entries only.** Rebuys and DCA into an existing position are never affected by Smart S/R Bias.
-
 **Requires S/R Confluence enabled** — Smart S/R Bias reads from the same multi-timeframe confluence engine.
-
 ---
-
 ## 🔹 5. Bull & Bear Trap Detection
-
 Markets fake moves to liquidate high-leverage traders. A **bull trap** is a sharp push upward that quickly reverses. A **bear trap** is a sudden drop that quickly bounces back.
-
 Wick Magic cross-checks the order book shape against the actual tape. If a trap is detected, the entry is blocked.
-
 You'll see `🪤 Trap guard: CLEAR` or `🐻 Bear trap` live in the sidebar.
-
 ---
-
 ## 🔹 6. Institutional Absorption
-
 When large market makers defend a price level, they absorb incoming pressure without allowing the price to break. This shows up as:
-
 - High volume pushing against a level.
 - Price is barely moving.
 - Strong bid/ask side holding in the order book.
-
 Wick Magic detects this pattern and uses it as **extra confirmation** for entries. Best used on major pairs (BTC, ETH, SOL) where institutional liquidity is thick.
-
 ---
-
 ## 🔹 7. Institution Hours
-
 Crypto trades 24/7, but institutional volume isn't evenly distributed. The bulk of real order flow concentrates during the **London session** through the **New York close** (7–21 UTC). Outside those hours, order books are thinner, and spoofing is common.
-
 - **Scout mode** (default off-hours) — entries are still possible, but the conviction bar is raised. The orderflow threshold is multiplied by 1.4x (40% stricter) and Institutional Absorption detection is forced on. Only the cleanest, highest-conviction signals get through.
 - **Block mode** — zero entries allowed outside of institutional hours. Safe and simple.
-
 *Note: Sells, partial exits, and trailing stops are NEVER affected by Institution Hours. You always take profits 24/7.*
-
 ---
-
 ## 🔹 8. Cross-Exchange Signal Pair
-
-*Trade on Hyperliquid. Read the market on OKX. Best of both worlds.*
-
+*Trade on Hyperliquid. Read the market on binance Futures. Best of both worlds.*
 **The Problem: Not All Exchanges Are Equal**
-
 Hyperliquid is an exceptional execution venue — low latency, deep liquidity, and native cross-margin Futures. But it does not expose a Public Trade History (PTH) endpoint via its public API. This is a real limitation for OrderFlow: without tape data, the GA trains only on order book imbalance, losing the second confirmation layer that filters out spoofed bids and fake walls.
-
 **Signal Pair** and **Signal Exchange** solve this permanently. They let you point the OrderFlow engine at a completely different pair and exchange as its **data source**, while the actual trades still execute on your configured futures exchange.
-
 **How it works**
-
-1. You configure `Signal Pair: USDT-ETH` and `Signal Exchange: okx`.
-2. On every strategy tick, the bot reads the **live order book** and **PTH tape** from OKX's `USDT-ETH` market via Gunbot's internal ledger.
-3. All signal calculations — imbalance score, GA calibration, trap detection, iceberg detection — run against OKX data.
+1. You configure `Signal Pair: USDT-ETH` and `Signal Exchange: binanceFutures`.
+2. On every strategy tick, the bot reads the **live order book** and **PTH tape** from binance's `USDT-ETH` market via Gunbot's internal ledger.
+3. All signal calculations — imbalance score, GA calibration, trap detection, iceberg detection — run against binance data.
 4. The resulting buy/sell signal is applied to your Hyperliquid `USD-ETH` position.
-
 You get the full two-layer OrderFlow signal (OB + PTH) with the execution quality of Hyperliquid's native cross-margin engine.
-
 **Requirements**
-
 - The signal pair **must be cycling in Gunbot** on the source exchange. The strategy fetches its data from Gunbot's internal ledger, which is only populated for active pairs. A dedicated cycling pair or a second active pair on the same Gunbot instance both work.
 - If Signal Exchange is left empty, the bot defaults to the same exchange as the trading pair. This is useful for same-exchange signal routing (e.g., read a more liquid pair's OB to gate a low-cap pair on the same DEX).
 - If both parameters are empty, the feature is fully disabled. Zero code path change, zero regression on existing configurations.
-
 **Same-Exchange Mode**
-
 Signal Pair also works within the same exchange. For example, if you trade a low-volume altcoin futures pair but want to use a more liquid pair's order book as the signal source, the same config applies with Signal Exchange left empty. The key requirement remains: the signal pair must be cycling.
-
 **Sidebar**
-
 When active, a dedicated tile appears in the sidebar immediately after the GA samples row:
-
-
 ```
-
-📡 Signal Pair    USDT-ETH @ okx
-
+📡 Signal Pair    USDT-ETH @ binanceFutures
 ```
-
-The `@ okx` suffix only appears when the signal exchange differs from the trading exchange. The tooltip confirms which pair and exchange are being used as signal source. The tile is hidden entirely when the feature is disabled.
-
+The `@ binanceFutures` suffix only appears when the signal exchange differs from the trading exchange. The tooltip confirms which pair and exchange are being used as signal source. The tile is hidden entirely when the feature is disabled.
 ---
-
 ## 🔹 9. Kill Position — USD Hard Stop & Trailing Stop
-
 *Your last line of defence. Independent of everything. Always watching.*
-
 **What it is**
-
 Kill Position is an emergency exit mechanism that monitors your **unrealized PnL in USD** on every strategy tick, independently of all other logic — trend state, OF signal, DCA counter, cooldowns, nothing affects it. If the position hits the configured threshold, it closes immediately at market.
-
 It is not a stop-loss in the traditional sense. It does not interact with the normal exit path. It runs **first**, before any other check, and returns immediately after closing. Think of it as a circuit breaker.
-
 The uPnL value is read **directly from the exchange adapter** (Hyperliquid, dYdX, Binance, Kraken) — it already includes accumulated funding fees. This is your true net exposure at the time of the check, not a guessed calculation.
-
 **Mode 1: Hard Stop (Kill Position Loss (USD))**
-
 Define a maximum tolerable loss in USD. If unrealized PnL drops to or below the negative of your Kill Position Loss (USD), the position is closed at market immediately.
-
-
 ```
-
 Enable Kill Position (uPnL Stop): true
 Kill Position Loss (USD):         100      ← close if uPnL <= -$100
-
 ```
-
 **Mode 2: Trailing Stop (Enable Trailing Stop)**
-
 The trailing mode adds a **profit-protection layer** on top of the hard stop. The bot continuously tracks the **peak unrealized PnL** reached during the life of the position. If the current uPnL drops more than your Trail Distance (USD) below that peak, the kill fires.
-
-
 ```
-
 Enable Kill Position (uPnL Stop): true
 Enable Trailing Stop:             true
 Trail Distance (USD):             50   ← close if uPnL drops $50 from peak
-
 ```
+**Mode 3: Flat USD Take Profit (Kill Position Take Profit (USD))**
+A fixed dollar profit target independent of ROE percentage. If your unrealized PnL reaches +$X, the position closes immediately at market — no trailing, no waiting for an OF signal. Ideal for small entries where a flat dollar target makes more practical sense than a percentage.
+```
+Enable Kill Position (uPnL Stop): true
+Kill Position Take Profit (USD):  30   ← close as soon as uPnL >= +$30
+```
+All three modes are independent and can be combined. Hard stop and trailing run in parallel. Take profit fires on its own.
 
 **Interaction with other features**
-
 - Kill Position runs **before** the OrderFlow check, trailing stop, partial sell logic, dump protection, and all other exits.
 - It fires on every tick while a position is open. There is no cooldown between checks.
 - The peak tracker resets to zero automatically when the position is fully flat.
-- A **GUI notification** fires at the moment the kill triggers, displaying the reason (hard stop or trailing stop) and the exact PnL at close.
-
+- A **GUI notification** fires at the moment the kill triggers, displaying the reason (hard stop, trailing stop, or take profit) and the exact PnL at close.
 **Sidebar**
-
-
 ```
-
 🔪 Kill Position    Trail: peak $4.20 | dist $50
-
 ```
-
 When only hard stop is active: `🔪 Kill Position    HARD STOP only`
 When disabled: `🔪 Kill Position    OFF`
-
 ---
-
 ## 🔹 10. Liquidation Guard — Native Margin Protection
-
 *Your ultimate safety net against total position loss.*
-
 **What it is**
-
 The **Liquidation Guard** is a native safety mechanism designed specifically for the high-risk environment of Futures trading. While the Kill Position (Stop Loss) focuses on your PnL in USD, the Liquidation Guard monitors the **physical distance between the current market price and your Liquidation Price** provided directly by the exchange API.
-
 In Futures, if the market price touches your liquidation price, the exchange seizes the position and your margin is lost. This guard prevents that by force-closing the position before the exchange can intervene.
-
 **How it works**
-
 The bot continuously reads your `Liquidation Price` and compares it to the `Current Price`. If the gap between them narrows beyond your configured safety buffer, the bot triggers an immediate market exit.
-
 - **For a Long:** Triggered if price drops too close to the liquidation floor.
 - **For a Short:** Triggered if price rises too close to the liquidation ceiling.
-
 **Parameters**
-
 | Parameter | Default | Description |
 |-----------|---------|-------------|
 | **Enable Liquidation Guard** | `true` | Enables the real-time monitoring of the liquidation distance. |
 | **Liquidation Buffer (%)** | `20` | The "safety zone". If the price comes within 20% of the liquidation price, the guard fires. |
-
 **Why use a 20% Buffer?**
-
 In highly volatile markets (flash crashes or pumps), price can move faster than an API can report. A **20% buffer** ensures that even with slippage, high funding rates, or a sudden spike, the bot has enough "room" to execute the market order and save your remaining capital before the exchange's engine takes over.
-
 **Sidebar**
-
 You can monitor your risk levels in real-time via the sidebar:
-
-
 ```
-
 🪢 Rekt Liq. Price    3105.42 (35.4% dist)
 🛡️ Liq. Limit (%)     20% (SAFE ✓)
-
 ```
-
 - **Rekt Liq. Price:** Shows the actual liquidation price and how far away it is in percentage.
-- **Liq. Limit:** Compares your current distance to your configured buffer. If the distance is lower than the limit, the label will change to `⚠️ WARNING` or `🚨 TRIGGERED`.
+- **Liq. Limit:** Compares your current distance to your configured threshold. If the distance is lower than the limit, the label will change to `⚠️ WARNING` or `🚨 TRIGGERED`.
+---
+## 🔹 11. Funding Rate Intelligence 💸
+*The hidden tax of Futures trading — now fully visible and actively managed.*
+
+### What is a Funding Rate? (For Beginners)
+
+When you trade perpetual futures (the type of contract used on Hyperliquid, dYdX, Binance Futures, and Kraken Futures), you are **not buying or selling the underlying asset**. You are holding a synthetic contract that tracks the price of that asset indefinitely — it never expires.
+
+This creates a structural problem: **the contract price can drift away from the real spot price**. To prevent this, exchanges invented the **funding rate** — a periodic payment between Long holders and Short holders that keeps the contract price anchored to spot.
+
+**The mechanic is simple:**
+- When the contract is trading **above spot** (demand is bullish, longs are dominant), **Longs pay Shorts**. This discourages excessive long positions and pulls the contract price back down toward spot.
+- When the contract is trading **below spot** (demand is bearish, shorts are dominant), **Shorts pay Longs**. This discourages excessive short positions and pushes the contract price back up toward spot.
+
+**This payment happens every 1–8 hours** (depending on the exchange) and is settled directly from your margin balance — no action required from you. It is automatic and unavoidable.
+
+**A concrete example:**
+> You open a $1,000 Long on ETH perpetuals on Binance Futures with 3x leverage. Your margin is $333.
+> The current funding rate is +0.04% (positive — longs pay shorts).
+> Every 8 hours, Binance deducts **0.04% × $1,000 notional = $0.40** from your margin and credits it to short holders.
+> Over a single 24-hour day (3 settlement windows), you've paid **$1.20** just to hold the position — completely invisible if you're not watching.
+> At high rates (e.g., +0.2% per 8h during a bull frenzy), holding $5,000 long notional for a week costs **$52.50 in funding alone**. That's real money silently bleeding from your margin.
+
+**The annualized perspective:**
+Funding rate impact becomes clear when annualized:
+- Binance Futures: 3 settlements per day × 365 days = **1,095 per year**. A +0.04% 8h rate annualizes to **~43.8% APR**.
+- Hyperliquid, dYdX, Kraken: 1 settlement per hour × 24 × 365 = **8,760 per year**. A +0.003% 1h rate annualizes to **~26.3% APR**.
+
+This means the direction of the funding rate tells you something important about market sentiment **before it moves**:
+- **High positive funding** = market is extremely long-heavy = crowded trade, potential for a sharp correction when longs get squeezed.
+- **High negative funding** = market is extremely short-heavy = potential short squeeze on any bullish catalyst.
+
+Experienced traders monitor funding as a **contrarian signal** and a **cost-of-carry alarm**.
 
 ---
 
-## 🔹 11. Institutional Trend Mode
+### 🆕 Live Funding Rate Intelligence (v1.2.7)
 
+Wick Magic Futures v1.2.7 adds **native, real-time Funding Rate monitoring** for all four supported exchanges. This is not a simple REST poll — the strategy connects via the same live WebSocket feeds already used for order book data, getting funding rate updates the moment they change:
+
+| Exchange | Data Source | Settlement Frequency | What's Shown |
+|---|---|---|---|
+| **Hyperliquid** | WebSocket `activeAssetCtx` | Every 1 hour | Rate per 1h, Mark Price, Cumulative Funding since position open, Next settlement countdown |
+| **dYdX v4** | WebSocket `v4_markets` | Every 1 hour | Next funding rate prediction (oracle-derived), Oracle Price, Next settlement countdown |
+| **Binance Futures** | REST polling `/premiumIndex` (every 30s) | Every 8 hours | Rate per 8h, Mark Price, Next settlement countdown |
+| **Kraken Futures** | WebSocket `ticker` | Every 1 hour | Current rate + next period prediction, Mark Price, Next settlement countdown |
+
+**Why WebSocket and not REST?**
+REST polling introduces latency and rate-limit risk. The Hyperliquid, dYdX v4, and Kraken adapters all maintain persistent WebSocket connections already open for order book reading. Funding rate data is piggybacked on those same connections at zero extra cost — no new connections, no rate limits, no lag. Binance uses a lightweight REST poll because their Futures WebSocket pushes fragmented frames that require reassembly; 30-second polling is more than sufficient given that Binance settles every 8 hours.
+
+**Sidebar Tiles (per exchange)**
+
+For **Hyperliquid**:
+```
+📌 Mark Price         2174.35
+💸 Funding Rate       -0.0028% / 1h  (green = negative, shorts receive)
+📊 Cum. Funding       -$0.24 since open
+⏰ Next Funding       45m 12s
+```
+
+For **dYdX v4**:
+```
+📌 Oracle Price       78,360.00
+💸 Funding Rate       -0.0034% / 1h
+📊 Cum. Funding       -$0.12 since open
+⏰ Next Funding       47m 35s
+```
+
+For **Binance Futures**:
+```
+📌 Mark Price         87.43
+💸 Funding Rate       +0.0047% / 8h   (orange = positive, longs pay)
+⏰ Next Funding       7h 40m
+```
+
+For **Kraken Futures**:
+```
+📌 Mark Price         2,172.10
+💸 Funding Rate       +0.0021% / 1h
+🔮 Next Funding Est.  +0.0019% / 1h   (predicted next period rate)
+⏰ Next Funding       3m 22s
+```
+
+**Funding Rate color coding:**
+- 🟢 **Green** — Negative rate. Shorts pay Longs (or rate is very low/near zero). Favorable for Long holders.
+- 🔴 **Red** — Positive rate. Longs pay Shorts. Costly environment for Long positions.
+
+> **Note on Cumulative Funding:** Hyperliquid and dYdX v4 expose the cumulative funding paid/received **since the current position was opened**. This is displayed in the sidebar as `Cum. Funding` and shows whether funding has been a net positive or negative contributor to your position PnL. On Binance Futures, this value is not available via the API (Binance only exposes funding through account-level ACCOUNT_UPDATE events, not position-level history) — so `Cum. Funding` is not shown for Binance.
+
+---
+
+### 🛡️ Funding Rate Guard
+
+Knowing your funding rate is useful. **Acting on it automatically is powerful.**
+
+The **Funding Rate Guard** is an entry blocker that prevents the bot from opening new positions or adding DCA when annualized funding exceeds a configurable threshold. It is designed to protect you from silently entering during periods of extreme funding cost — the kind that can quietly erase profit margins on every cycle.
+
+**How the annualization works:**
+The Guard compares rates on a standardized **annualized %** basis, regardless of settlement frequency:
+- **Binance Futures:** `rate × 3 × 365 × 100` (8h × 3 per day × 365 days)
+- **Hyperliquid, dYdX v4, Kraken Futures:** `rate × 24 × 365 × 100` (1h × 24 per day × 365 days)
+
+This means a Binance rate of +0.04% and a Hyperliquid rate of +0.005%/h are both roughly equivalent to ~44% APR — and both would trigger a Guard set to `max annualized: 50%`.
+
+**What it blocks:**
+- All new OF entries (LONG and SHORT)
+- All DCA/rebuy orders
+- **Does NOT block exits, partial closes, or trailing stops.** You always close freely.
+
+**Sidebar when Guard is active:**
+```
+🛡️ Funding Guard      ⚠️ BLOCKED (342% APR > 300% limit)
+```
+
+When funding is within limits:
+```
+🛡️ Funding Guard      ✅ CLEAR (44% APR)
+```
+
+---
+
+### 💡 How to Use Funding Rate Intelligence
+
+**For position management:**
+Watch the `💸 Funding Rate` tile during an open position. If funding suddenly spikes sharply positive while you're Long, the market is getting crowded on your side — consider tightening your trailing stop or taking a partial exit before the inevitable squeeze.
+
+**For entry decisions:**
+Extremely negative funding (shorts paying heavily) on an asset you want to Short means you'll be *receiving* funding payments for every hour you hold — your carry is positive. That's an additional tailwind on top of your directional trade.
+
+**For the Guard:**
+Set `FUNDING_RATE_MAX_ANNUAL` conservatively. A rate of 300% APR sounds extreme but in crypto it happens regularly during bull phases. The default suggestion is 300–500% depending on your risk tolerance. Below 200% is overly restrictive and will block too many good entries.
+
+**Exchange-specific tips:**
+- **Hyperliquid**: Watch `Cum. Funding` to see the real cost of carry since you opened. If it's eating into your theoretical PnL significantly, consider whether the trade thesis still holds.
+- **dYdX v4**: The `🔮 Next Funding Est.` from Kraken and `nextFundingRate` from dYdX give you a **preview of the next settlement** before it happens. If the prediction spikes, you can decide whether to exit before you get hit.
+- **Binance**: The 8-hour settlement window means you have more time to react. Monitor `⏰ Next Funding` — if a settlement is minutes away and the rate is high, consider delaying a new entry until after it passes.
+- **Kraken Futures**: The prediction tile is particularly valuable here — Kraken computes the next period's predicted rate from live order book imbalance, giving you a real-time forward indicator.
+
+---
+
+### Recommended Settings for Funding Rate Guard
+
+| Market Condition | Suggested `FUNDING_RATE_MAX_ANNUAL` |
+|---|---|
+| Conservative (low risk tolerance) | `200%` |
+| Standard (most users) | `300%` |
+| Aggressive (accept higher carry cost) | `500%` |
+| Disabled (trust your OF signal) | `0` (set to 0 to disable) |
+
+> **Pro tip:** During bull market phases, positive funding rates on major pairs routinely hit 200–400% annualized. If you run a short bias strategy (`orderflow_institutional` in SHORT mode), high positive funding is actually **your friend** — you receive funding. In that case, disable the Guard or set it very high. The Guard is primarily useful for Long-biased strategies where high positive funding silently erodes your edge.
+
+---
+## 🔹 12. Institutional Trend Mode
 *Let macro structure decide your direction. Then let OrderFlow decide your entry.*
-
 **The Problem with Fixed Direction in AUTO Mode**
-
 When Position Direction is set to `auto`, the bot decides each tick whether to go Long or Short based on a trend indicator. The default method uses SuperTrend on the main period — which works well on trending markets but can produce noisy directional flips on choppy pairs or when the period TF is too fast.
-
 **Institutional Trend Mode** replaces the default auto-direction logic with a choice of three well-established macro bias methods, each configurable on any timeframe.
-
 **Architecture: Direction vs Entry**
-
 Institutional Trend Mode is a **direction selector only**. It answers one question: *should we be Long or Short right now?* It does not gate entries. Once the direction is set, the full OrderFlow signal pipeline (imbalance, S/R confluence, trap detection, absorption) still runs as normal and validates whether to actually fire an order.
-
 This separation is deliberate and critical. **Trend = direction. OF = entry validator. These two layers never interfere with each other.**
-
 **The Three Engines (Institutional Trend Engine)**
-
 **`sma200`** *(default)*
 Price above the 200-period SMA → LONG. Price below → SHORT. Clean, classic, and widely respected as a macro filter. No parameters to tune beyond the timeframe.
-
 **`supertrend`**
 Direction derived from the SuperTrend indicator on the selected timeframe (SuperTrend Period, SuperTrend Multiplier). SuperTrend adapts to volatility via ATR, making it more responsive than a fixed moving average on fast-moving pairs.
-
 **`smacross`**
 SMA100 vs SMA200 crossover. SMA100 > SMA200 → LONG. SMA100 < SMA200 → SHORT. The crossover is inherently slower than price-vs-SMA200, generating fewer direction flips and reducing noise on ranging pairs. Best suited for longer timeframes where you want maximum directional stability.
-
 **Timeframe Selection (Institutional Trend Timeframe)**
-
 All three engines can be pointed at any of three timeframes:
-
 | Value | Description |
 |-------|-------------|
 | `period` | Main candle period (e.g., 5m) |
 | `long` | Long timeframe (e.g., 1h or 4h) |
 | `daily` | Daily candles |
-
 For most use cases, `long` gives a stable macro bias while execution stays fast on the short TF. `daily` gives the smoothest bias but may lag during fast trending moves.
-
 **Fallback Behavior**
-
 If the required indicator values are not yet computed (e.g., bot just started and hasn't collected enough candles for SMA200), the system gracefully falls back to the default SuperTrend direction from the main period. Direction locks in correctly once sufficient candle history has been collected — no manual intervention required.
-
 ---
-
-## 🔹 12. Futures Margin & Compound Profits
-
+## 🔹 13. Futures Margin & Compound Profits
 ### Native Exchange Telemetry & Funding
-
 Unlike Spot bots that guess your capital, Wick Magic Futures reads raw websocket data from exchanges like Hyperliquid, dYdX v4, Binance Futures, and Kraken Futures. It knows your exact **Account Margin Usage**, **Unrealized PnL**, and **natively includes accumulated funding fees** directly into the ROE calculations. What you see is your true net profitability.
-
 If your margin usage hits the danger zone (e.g., Liquidation Buffer: 20%), it hard-blocks all new entries to protect you from a margin call.
-
 **Unified Accounts & Multi-Collateral**
-
 Some exchanges allow you to use non-USD assets as margin for Futures positions. Wick Magic Futures natively supports this:
-
 - **Hyperliquid (Unified Account):** If your account is set to Unified mode, your spot USDC balance is automatically available as collateral for perps positions. The strategy reads both your perps and spot balances via the Hyperliquid API, combining them into a single real available margin figure. No manual transfers needed — if you hold USDC in spot, it backs your futures trades.
 - **Kraken Futures (Multi-Collateral):** Kraken Futures allows you to use BTC, ETH, EUR, and other assets as margin alongside USD. The strategy connects via a dedicated real-time WebSocket feed that reads your full multi-collateral balance across all assets. Your configured **Total Capital** acts as a per-pair allocation cap, while the WebSocket provides the real margin ceiling from your entire portfolio.
 - **Binance Futures:** The strategy reads your native margin and position data directly from the Binance Futures API. Standard USDT-margined and USDC-margined contracts are fully supported.
-
 > **Tip:** On exchanges where Gunbot cannot see your full collateral (e.g., non-USD assets on Kraken Futures, or spot USDC on Hyperliquid Unified Accounts), set your **Total Capital** to match your total available margin in USD. The strategy uses it as the effective margin budget.
-
 ### Compound Profits
-
 Trade Size adjusts automatically based on cumulative realized PnL. Every time a full cycle closes, the bot calculates the net PnL and adds it to a running offset.
-
 - **Winning cycle:** Next entries are slightly larger.
 - **Losing cycle:** Next entries shrink to protect capital.
 (Hard floor at 25% of base size to prevent infinite shrinking).
-
 ---
-
-## 🔹 13. Dump & Pump Protection & Elastic Exits
-
+## 🔹 14. Dump & Pump Protection & Elastic Exits
 In Futures, holding a losing position while the market trends against you is fatal — whether you're **long in a dump** or **short in a pump**.
-
 **Dump & Pump Protection:** During a sharp, confirmed adverse orderbook move, the bot's normal Minimum Profit requirement might be too high for upper DCA lots to exit in time. Dump & Pump Protection temporarily **lowers the profit floor** (e.g., to 0.4%) when the OB confirms adverse pressure — **bearish for LONG positions (dump), bullish for SHORT positions (pump)** — allowing the bot to rapid-fire partial exits and reduce your exposure quickly before the move deepens.
-
 > ⚠️ Hard rule: the position must still be **in profit** (price on the correct side of Break Even) before any exit fires. Closing at a loss is never permitted under any circumstance.
-
 **Elastic Trailing:** The bot dynamically widens its trailing stop during high volatility (so you don't get wicked out) and tightens it when the market slows down (to lock in gains). Applies to both LONG and SHORT exits.
-
 ---
-
-## 🔹 14. Auto-ATR DCA (Dynamic Spread)
-
+## 🔹 15. Auto-ATR DCA (Dynamic Spread)
 Instead of guessing fixed percentage drops for your DCA (Re-Entry DCA Spread), Wick Magic Futures can look at the **Average True Range (ATR)**.
-
 - High volatility? The DCA spread widens automatically to catch deeper wicks.
 - Low volatility? The DCA spread tightens to keep accumulating in a tight range.
-
 You can map this to the Period TF, Long TF, or Daily TF.
-
 ---
-
-## 🔹 15. OrderFlow Presets
-
+## 🔹 16. OrderFlow Presets
 Five profiles:
-
 ### `orderflow_scalp`
-
 Fast entries. 5m candles. Designed for 24/7 operation on liquid pairs.
 - Tight trailing, tight targets.
 - No Institution Hours gating (runs around the clock).
 - Dump/Pump Protection enabled.
 - Scale Only After Partial Close enabled (No blind scaling up).
-
 ### `orderflow_institutional`
-
 Slower, higher-conviction entries. 15m candles. Designed for quality setups during active hours.
 - **Institution Hours active** (7 AM – 9 PM UTC, scout mode).
 - Institutional Absorption ON.
 - Wider trailing range, higher profit targets.
 - Dump/Pump Protection enabled.
-
 ### `orderflow_krakenfutures_full`
-
 Designed for Kraken Futures traders with multi-collateral portfolios (USD, BTC, ETH, EUR, etc.). The strategy dynamically reads your true available margin in real time via a dedicated WebSocket connection and uses it as your trading budget. Your configured **Total Capital** acts as a per-pair allocation cap, while the live WebSocket data provides the real margin ceiling. Ideal for traders who hold diversified collateral and want the strategy to see their full portfolio value without manual USD conversions.
-
 ### `orderflow_krakenfutures_btc`
-
 Built for Kraken Futures traders who hold and think in BTC. Set your **Total Capital** and **Trade Size** directly in Bitcoin — the strategy auto-converts to USD in the background using the live BTC price for precise position sizing. Sidebar metrics (Total Capital, Margin Available, Trading Limit, PnL) display natively in BTC.
-
 ### `customized`
-
 Full manual control. All parameters are user-defined from scratch — no preset values are applied. Use this when you want to build your own configuration from the ground up.
-
 ---
-
-## 🔹 16. Editor Settings Reference
-
+## 🔹 17. Editor Settings Reference
 Below are the key parameters configurable directly from the Gunbot GUI editor, organized by section. Parameter names shown are the **GUI labels** users see in the editor.
-
 ### Preset Configuration
-
 | Parameter | Default | Description |
 |-----------|---------|-------------|
 | **Strategy Preset** | `orderflow_scalp` | Choose a preset profile (`orderflow_scalp`, `orderflow_institutional`, `orderflow_krakenfutures_full`, `orderflow_krakenfutures_btc`, or `customized`). Automatically adjusts internal logic. |
@@ -435,9 +406,7 @@ Below are the key parameters configurable directly from the Gunbot GUI editor, o
 | **Warmup Sampling** | `true` | Blocks new Orderflow entries until enough GA calibration samples are collected (default 120–180 samples). |
 | **Compound Profits (Classic TA)** | `false` | Same as Compound Profits but for the classic TA entry branch. |
 | **Futures Exchange** | `hyperliquid` | Select the futures exchange: `hyperliquid`, `dydx`, `binancefutures`, `krakenfutures`. Tells the strategy which adapter to use for reading native position data. |
-
 ### Essential Strategy Settings
-
 | Parameter | Default | Description |
 |-----------|---------|-------------|
 | **Position Direction** | `auto` | Choose `long`, `short`, or `auto` (algorithm decides based on trend). |
@@ -449,9 +418,7 @@ Below are the key parameters configurable directly from the Gunbot GUI editor, o
 | **Close Positions Enabled** | `true` | Allow or disable closing positions. |
 | **Stop After Full Close** | `false` | After the position is fully closed, don't open a new one. |
 | **Entry Cooldown (candles)** | `3` | Minimum number of candles to wait between any two entries. |
-
 ### Trend & Direction
-
 | Parameter | Default | Description |
 |-----------|---------|-------------|
 | **⭐ Enable Institutional Trend** | `true` | Replaces the default AUTO direction logic with a configurable macro trend method. Only applies when Position Direction is `auto`. Does not gate entries — direction only. |
@@ -462,9 +429,7 @@ Below are the key parameters configurable directly from the Gunbot GUI editor, o
 | **SuperTrend Period** | `10` | ATR period used by SuperTrend. |
 | **SuperTrend Multiplier** | `3` | ATR multiplier used by SuperTrend. |
 | **Trend Debug Logs** | `false` | Enable verbose trend diagnostics in console. |
-
 ### Futures Safety
-
 | Parameter | Default | Description |
 |-----------|---------|-------------|
 | **Leverage** | `3` | Leverage multiplier. Set to 0 for dynamic leverage (exchanges like Kraken Futures that set leverage automatically). Range: 1–50. |
@@ -476,24 +441,20 @@ Below are the key parameters configurable directly from the Gunbot GUI editor, o
 | **Enable Trailing Stop** | `false` | Activates trailing mode. Tracks the peak uPnL reached during the position. Fires if uPnL drops more than Trail Distance below that peak. Hard stop remains active in parallel. |
 | **Kill Position Loss (USD)** | `100` | Maximum tolerable loss in USD. Closes position immediately if unrealized PnL (funding-adjusted, from exchange) drops to or below -$X. Range: 10–1000. |
 | **Trail Distance (USD)** | `50` | Trail distance in USD from peak uPnL. Example: peak was +$200, trail is $50 → kill fires at +$150 uPnL. Range: 5–500. |
-
+| **Kill Position Take Profit (USD)** | `0` | Flat USD take profit target. If unrealized PnL reaches +$X the position closes immediately. Set to 0 to disable. Independent of ROE trailing — ideal for small entries where a fixed dollar target makes more sense than a percentage. Range: 0–1000. |
 ### Smart Capital Management
-
 | Parameter | Default | Description |
 |-----------|---------|-------------|
 | **Enable Hard Stop** | `false` | Closes a portion of the position once capital usage threshold is reached. |
 | **Usage Threshold (%)** | `90` | Percent of capital used to trigger reduction. Options: 65, 70, 75, 80, 85, 90. |
 | **Hard Reduction (%)** | `20` | Portion of position to close when triggered. Options: 20, 30, 40, 50, 70, 80, 90. |
-
 > **How Smart Capital measures usage:** Capital usage is calculated based on your **actual margin committed** to the position — not the full notional value. For example, with 5x leverage and a $200 notional position, your real margin is $40. Smart Capital compares that $40 against your configured Total Capital to determine your usage percentage. This ensures the threshold fires accurately regardless of your leverage level.
-
 ### Orderflow Mode
-
 | Parameter | Default | Description |
 |-----------|---------|-------------|
 | **Enable Orderflow Mode** | `true` | Master switch for live OB imbalance and tape analysis. |
 | **Signal Pair** | *(empty)* | Pair to use as the OrderFlow signal source instead of the trading pair. Example: `USDT-ETH`. Must be actively cycling in Gunbot on the configured Signal Exchange. Leave empty to use the trading pair. |
-| **Signal Exchange** | *(empty)* | Exchange to read Signal Pair data from. Example: `okx`. Leave empty to use the same exchange as the trading pair. Only has effect when Signal Pair is also set. |
+| **Signal Exchange** | *(empty)* | Exchange to read Signal Pair data from. Example: `binance`. Leave empty to use the same exchange as the trading pair. Only has effect when Signal Pair is also set. |
 | **Allow Orderflow Re-Entry** | `true` | Allow orderflow to increase position (DCA) if signal confirms. |
 | **Re-Entry DCA Spread (%)** | `0.5` | Required % move against position before DCA allowed. Range: 0–3%. |
 | **Re-Entry DCA: Auto Spread** | `true` | Compute DCA spread automatically from ATR instead of fixed percentage. |
@@ -519,9 +480,11 @@ Below are the key parameters configurable directly from the Gunbot GUI editor, o
 | **Dump/Pump Protection** | `false` | Temporarily lower profit floor during confirmed adverse OB pressure for faster partial exits. |
 | **Dump Protect Min Profit (%)** | `0.4` | Lowered profit floor during dump/pump events. Range: 0–1%. |
 | **Regime ATR Delta (%)** | `0.5` | ATR change threshold to trigger GA recalibration. Range: 0–5%. |
-
+| **Re-Entry ATR Multiplier** | `1.0` | Multiplier applied to the ATR-based auto DCA spread. Higher = wider spacing between re-entries. Only active when Auto Spread is enabled. Range: 0.1–5. |
+| **Exit: Ignore All OF Conditions** | `false` | Completely bypass all orderflow exit conditions. Exits fire on profit target and trailing only. Use with caution. |
+| **Partial Close: TA Exit Signal** | `true` | Allow partial closes triggered by HA color flip (TA signal) in addition to orderflow conditions. |
+| **Min Position Size to Close (USD)** | `5` | Minimum position notional in USD before any close is attempted. Prevents trying to close dust positions too small to execute. Set to 0 to disable. |
 ### Smart S/R Bias
-
 | Parameter | Default | Description |
 |-----------|---------|-------------|
 | **S/R Confluence** | `true` | Enable multi-timeframe Support/Resistance confluence detection. |
@@ -530,9 +493,7 @@ Below are the key parameters configurable directly from the Gunbot GUI editor, o
 | **Enable Smart S/R Bias** | `true` | Restricts new entries based on proximity to S/R zones. Near support → only LONG. Near resistance → only SHORT. Requires S/R Confluence enabled. |
 | **Break Confirmation Candles** | `3` | Number of candles that must close on the other side of an S/R zone to confirm a breakout or breakdown. Options: 1–10. |
 | **Max Re-Entries per S/R Level** | `2` | Maximum re-entries allowed at the same S/R level before waiting for the next distinct zone. Range: 0–10. |
-
 ### Institution Hours (Orderflow)
-
 | Parameter | Default | Description |
 |-----------|---------|-------------|
 | **Enable Institution Hours** | `false` | Master switch for session gating. |
@@ -545,9 +506,7 @@ Below are the key parameters configurable directly from the Gunbot GUI editor, o
 | **Scout: Require Absorption** | `true` | Require institutional absorption detection in scout mode. |
 | **Scout: Require Volume** | `true` | Require above-average volume in scout mode. |
 | **Scout: Volume Multiplier** | `1.3` | Volume must be at least this × average in dead zone. Range: 1.0–3.0. |
-
 ### Profit Taking Settings
-
 | Parameter | Default | Description |
 |-----------|---------|-------------|
 | **Profit Target Mode** | `price` | How profit targets are calculated: `price` (percentage from break-even) or `roe` (return on equity / margin). |
@@ -559,9 +518,7 @@ Below are the key parameters configurable directly from the Gunbot GUI editor, o
 | **Same Ratio for Closes** | `true` | Partial closes use the same size ratio as entries. |
 | **Legacy Fast Partial Close** | `true` | Use the fast legacy partial close path (lot-by-lot immediate dispatch). |
 | **Partial Close: Orderflow Gate** | `false` | Decouple partial sell method from entry method — use OF exit gate for partial closes even when entries are classic TA. |
-
 ### Limit Orders
-
 | Parameter | Default | Description |
 |-----------|---------|-------------|
 | **Enable Limit Orders** | `false` | Place limit orders with smart orderbook placement instead of market orders. |
@@ -570,10 +527,8 @@ Below are the key parameters configurable directly from the Gunbot GUI editor, o
 | **OL Time To Live (seconds)** | `15` | Max seconds a limit order stays open before re-evaluation. |
 | **OL Price Offset** | `0` | Price offset from best level. Range: 0–2. |
 | **OL Close Slippage %** | `0` | Allowed slippage on close orders. Range: 0–0.5%. |
-| **Cancel OL on Side Flip** | `true` | Auto-cancel open limit orders when the position direction flips (e.g., switching from LONG to SHORT in auto mode). |
-
+| **Cancel OL on Side Flip** | `true` | Auto-cancel open limit orders when the position direction flips. |
 ### Trailing Settings
-
 | Parameter | Default | Description |
 |-----------|---------|-------------|
 | **Trailing (%)** | `0.5` | Dynamic trailing stop that captures best achievable profit. Range: 0–3%. |
@@ -582,9 +537,7 @@ Below are the key parameters configurable directly from the Gunbot GUI editor, o
 | **Minimal Trailing** | `0.2` | Tighter trailing % for high-volatility situations. Range: 0.05–1%. |
 | **Enable Elastic Trailing** | `true` | Recalculate trailing stop based on volatility, volume and other metrics. |
 | **Detailed Trailing Logs** | `false` | Enable verbose trailing diagnostics in console. |
-
 ### Fear & Greed Index (FGI) Settings
-
 | Parameter | Default | Description |
 |-----------|---------|-------------|
 | **Enable Fear & Greed Index** | `false` | Use FGI to block entries in extreme sentiment. |
@@ -592,9 +545,7 @@ Below are the key parameters configurable directly from the Gunbot GUI editor, o
 | **FGI Tight Exit** | `80` | Above this value, tight trailing/exit mode is enabled. |
 | **FGI Cache (minutes)** | `1340` | Cache duration for FGI API calls. |
 | **FGI Strict Mode** | `false` | Apply FGI gating to DCA re-entries as well as new entries. |
-
 ### Coinmarketcap Fear & Greed Index
-
 | Parameter | Default | Description |
 |-----------|---------|-------------|
 | **Enable CMC Fear & Greed** | `false` | Activates CoinMarketCap FGI module (Requires API key). |
@@ -604,9 +555,7 @@ Below are the key parameters configurable directly from the Gunbot GUI editor, o
 | **CMC Cache (minutes)** | `1440` | Cache duration for CMC API calls. |
 | **CMC Strict Mode** | `false` | Apply CMC gating to DCA re-entries. |
 | **CMC Debug Logs** | `false` | Enable verbose CMC diagnostics. |
-
 ### FGI Mimix Scaling Profile
-
 | Parameter | Default | Description |
 |-----------|---------|-------------|
 | **Use FGI Mimix Profile** | `false` | Dynamically scales Trade Size Per Entry by sentiment: bigger entries in fear, smaller in greed. |
@@ -615,9 +564,12 @@ Below are the key parameters configurable directly from the Gunbot GUI editor, o
 | **Multiplier: Neutral (45-54)** | `1.0` | Capital multiplier during Neutral sentiment. Range: 0.1–5. |
 | **Multiplier: Greed (55-74)** | `0.8` | Capital multiplier during Greed. Range: 0.1–5. |
 | **Multiplier: Extreme Greed (75-100)** | `0.6` | Capital multiplier during Extreme Greed. Range: 0.1–5. |
-
+### Funding
+| Parameter | Default | Description |
+|-----------|---------|-------------|
+| **Enable Funding Rate Guard** | `false` | Blocks all new entries and DCA when the annualized funding rate exceeds the configured maximum. Active on Binance Futures (8h × 3 × 365), Kraken Futures (1h × 24 × 365), Hyperliquid (1h × 24 × 365), and dYdX v4 (1h × 24 × 365). Exits, partial closes, and trailing stops are never blocked. |
+| **Max Annualized Funding Rate (%)** | `300` | Maximum annualized funding rate allowed before entries are blocked. Example: 300 blocks entries when the annualized rate exceeds 300% per year. Standard rates during calm markets are 10–50% annualized. During bull frenzies rates can spike to 200–500%+. Recommended range: 200–500. |
 ### TA Indicators
-
 | Parameter | Default | Description |
 |-----------|---------|-------------|
 | **RSI Length** | `14` | RSI indicator period. |
@@ -632,9 +584,7 @@ Below are the key parameters configurable directly from the Gunbot GUI editor, o
 | **Bollinger Bands STD** | `1.25` | Standard deviation multiplier for Bollinger Bands. |
 | **SMA Period** | `50` | Simple Moving Average period. |
 | **DCA Spread (%)** | `0.5` | Spread for TA-mode DCA entries. Range: 0.1–3%. |
-
 ### TA Entry Modes
-
 | Parameter | Default | Description |
 |-----------|---------|-------------|
 | **Aggressive Mode** | `false` | Enable aggressive entry logic (relaxed conditions). |
@@ -647,9 +597,7 @@ Below are the key parameters configurable directly from the Gunbot GUI editor, o
 | **Use Heikin Ashi Entry** | `true` | Use Heikin Ashi candle signals for TA entries. |
 | **Use Heikin Ashi 2-Candle Entry** | `false` | Require two consecutive HA candles for confirmation. |
 | **Exit Drop Fallback (%)** | `0.5` | Fallback exit trigger if price drops this % from peak. Range: 0–3%. |
-
 ### Breakout & Pullback Configuration
-
 | Parameter | Default | Description |
 |-----------|---------|-------------|
 | **Breakout Lookback Bars** | `75` | Number of bars to scan for the highest high / lowest low. Range: 10–200. |
@@ -662,9 +610,7 @@ Below are the key parameters configurable directly from the Gunbot GUI editor, o
 | **Pullback Cooldown (candles)** | `10` | Minimum candles between pullback entries. Range: 1–30. |
 | **RSI Pullback Confirmation Level** | `31` | RSI must cross up through this level for pullback confirmation. Range: 20–50. |
 | **Pullback Up Price (%)** | `0` | Required price rebound % to confirm pullback. Range: 0–3%. |
-
 ### DCA & Re-Entry Settings (Classic TA)
-
 | Parameter | Default | Description |
 |-----------|---------|-------------|
 | **DCA Drop (%)** | `1` | Required price drop % before DCA fires. Range: 0.1–5%. |
@@ -674,9 +620,7 @@ Below are the key parameters configurable directly from the Gunbot GUI editor, o
 | **RSI DCA Max Level** | `60` | RSI must be below this for DCA to fire. Range: 20–90. |
 | **Force DCA Always On** | `false` | Bypass DCA cooldowns and conditions. |
 | **DCA Freeze Threshold (%)** | `0` | Freeze DCA entries if price drops below this % from entry. Range: 0–3%. |
-
 ### Experimental & Logging
-
 | Parameter | Default | Description |
 |-----------|---------|-------------|
 | **Enable Console Logging** | `true` | Show detailed strategy logs in the Gunbot console. |
@@ -684,23 +628,20 @@ Below are the key parameters configurable directly from the Gunbot GUI editor, o
 | **Enable DCA Heal** | `false` | Experimental: automatically unstick zombie DCA positions after timeout. |
 | **DCA Heal Timeout (hours)** | `24` | Hours before DCA Heal kicks in. Range: 1–72. |
 | **Love this Coin** | `false` | Unlock extra aggressive entries on your most trusted pair. |
-
+| **Strategy Nickname** | `Wick Magic Futures` | Display name shown in tournament and leaderboard stats. |
 ---
-
-## 🔹 17. The OrderFlow Sidebar (Futures Edition)
-
+## 🔹 18. The OrderFlow Sidebar (Futures Edition)
 When you enable Orderflow Mode, the Gunbot sidebar replaces classic metrics with live derivatives diagnostics:
-
 | Tile | Description |
 |------|-------------|
-| **🎯 Wick Magic v1.2.6** | Active branch: `🌊 OrderFlow (SHORT/LONG)` |
+| **🎯 Wick Magic v1.2.7** | Active branch: `🌊 OrderFlow (SHORT/LONG)` |
 | **ROC (annualized)** | Annualized return on capital since the pair started trading |
 | **🌊 Signal** | Current OB direction: `BULLISH` / `BEARISH` / `NEUTRAL` |
 | **⚖️ Imbalance** | Normalized imbalance score `[-1..+1]` |
 | **🟢 Buy threshold** | GA-calibrated entry threshold (green = signal active) |
 | **🔴 Sell threshold** | GA-calibrated exit threshold |
 | **🧬 GA samples** | Samples collected vs minimum required. ✓ = calibrated |
-| **📡 Signal Pair** | Source pair and exchange when cross-exchange mode is active. Example: `USDT-ETH @ okx`. Tile is hidden when feature is disabled. |
+| **📡 Signal Pair** | Source pair and exchange when cross-exchange mode is active. Example: `USDT-ETH @ binanceFutures`. Tile hidden when disabled. |
 | **🧊 Iceberg bid/ask** | Detected iceberg orders near best spread |
 | **🪤 Trap guard** | `CLEAR` / `🐂 Bull trap` / `🐻 Bear trap` |
 | **🔬 PTH trades** | Public Trade History sample count and age |
@@ -717,6 +658,12 @@ When you enable Orderflow Mode, the Gunbot sidebar replaces classic metrics with
 | **FGI Buy Gate** | `ALLOW` / `BLOCK` — whether FGI permits new entries |
 | **FGI DCA Gate** | `ALLOW` / `BLOCK` — whether FGI permits DCA |
 | **⚡ MIMIX Active** | Effective trading limit after MIMIX multiplier |
+| **📌 Mark Price** | Live mark price from the exchange (Oracle Price on dYdX v4) |
+| **💸 Funding Rate** | Live funding rate per settlement period. 🟢 Negative (shorts pay longs) / 🔴 Positive (longs pay shorts). Annualized context shown in tooltip. |
+| **📊 Cum. Funding** | Cumulative funding paid/received since position open (Hyperliquid and dYdX v4 only). Shows real carry cost of the position. |
+| **🔮 Next Funding Est.** | Predicted next period funding rate (Kraken Futures only — derived from live order book imbalance). |
+| **⏰ Next Funding** | Countdown to next funding settlement. Format: h/m for Binance (8h cycle), m/s for Hyperliquid, dYdX, Kraken (1h cycle). |
+| **🛡️ Funding Guard** | Shows current annualized rate vs configured limit. `✅ CLEAR (44% APR)` or `⚠️ BLOCKED (342% APR > 300% limit)`. Tile only appears when Funding Rate Guard is enabled. |
 | **🕯️ Heikin Color** | Current Heikin Ashi candle color: `green` / `red` |
 | **🏦 Total Capital** | Configured capital limit for this pair |
 | **💼 Used Capital** | Actual margin committed to open positions (not notional). Accurate across all leverage modes. |
@@ -741,39 +688,25 @@ When you enable Orderflow Mode, the Gunbot sidebar replaces classic metrics with
 | **🌊 Partial SELL** | `ACTIVE` / `READY` — partial close state |
 | **🔪 Kill Position** | `OFF` / `HARD STOP only` / `Trail: peak $X.XX \| dist $Y` |
 | **Order Type** | `🧱 Limit` (OL mode) / `💸 Market` |
-
 ---
-
-## 🔹 18. Real Trade Examples (Long & Short)
-
+## 🔹 19. Real Trade Examples (Long & Short)
 Both of these examples reflect an aggressive 5m scalping configuration on Hyperliquid/dYdX (ETH-USD), utilizing **3x Leverage**, **~$20 notional base size**, and **Auto Spread DCA** (dynamically adapting to ATR volatility).
-
 ### 📈 Example 1: The Long Position (Precision OrderFlow Exit)
-
 The bot successfully accumulated a position, rode the reversal, and is now securing profits at the exact local top.
-
 - **Position:** LONG 0.0760 ETH.
 - **Status:** In Profit (`PnL: +1.66%`).
 - **The Engine at Work:** The price rallied to 2210.0, surpassing the 1.20% profit target. The Elastic Trailing engine was actively following the price up, securing a safety net at 2207.82. However, the live order book detected a bearish shift in market pressure at the top.
 - **Action:** Instead of waiting for the price to drop back down and hit the trailing stop, the OrderFlow exit gate fired. The bot instantly executed a full market close exactly at 2210.0, front-running the reversal and locking in the maximum gain before the market could pull back.
-
 ![long_trade_hyperliquid-USD-ETH](https://github.com/user-attachments/assets/f81b4013-a495-4bac-ba69-336ee46872cd)
-
 ### 📉 Example 2: The Short Position (Actively Averaging Up)
-
 The bot is managing an open SHORT position, automatically scaling its base size with compounded profits (`+0.41 → 20.41`).
-
 - **Position:** SHORT 0.0091 ETH on a $1000 base capital.
 - **Status:** Currently in a minor drawdown (`Unrealized P&L: -0.14 USD` | `ROE: -0.43%`). Funding fees are calculated natively into this ROE.
 - **The Engine at Work:** The price has moved slightly against the entry, but the OrderFlow is strongly `🔴 BEARISH` (`-0.6558` imbalance vs `-0.3541` threshold). The trap guard is CLEAR, and the GA is fully calibrated (`2000 samples`).
 - **Action:** The bot is patiently waiting. If the price continues to rise against the position, it is ready to hit the next structural DCA target (`~3221.79`). Because the live order book confirms heavy selling pressure is still present, the bot will confidently average up (add to the short) the moment price touches the resistance zone (`S/R zone 1/2`). Meanwhile, the Margin Usage is at a very safe `0.99%`, keeping the account completely protected from liquidation risk.
-
 <img width="1280" height="620" alt="short-trade-hyperliquid-USD-ETH_lowres" src="https://github.com/user-attachments/assets/feffcde5-26fd-4fc5-ac25-cb4851bc0b14" />
-
 ---
-
-## 🔹 19. OrderFlow vs Classic Branch
-
+## 🔹 20. OrderFlow vs Classic Branch
 | Feature | Classic (TA) | OrderFlow Futures |
 |---------|-------------|-------------------|
 | **Entry signal** | Heikin Ashi, RSI, WRI, breakouts | Live OB imbalance + Native Futures Mechanics |
@@ -788,31 +721,29 @@ The bot is managing an open SHORT position, automatically scaling its base size 
 | **Session gating** | None | Institution Hours (scout or block) |
 | **Auto-compounding** | None | Compound Profits (cumulative PnL offset) |
 | **Cross-exchange signals** | None | Signal Pair + Signal Exchange |
-| **Emergency exit** | None | Kill Position (USD hard stop + trailing from peak uPnL) |
+| **Emergency exit** | None | Kill Position (USD hard stop + trailing from peak uPnL + flat TP) |
 | **Liquidation safety** | None | Liquidation Guard (percentage-based distance buffer) |
 | **AUTO direction logic** | SuperTrend default | Institutional Trend Mode (sma200 / supertrend / smacross) |
-
+| **Funding awareness** | None | Live rate, countdown, cumulative carry cost, annualized Guard |
 ---
-
-## 🔹 20. Tips & Best Practices for Futures
-
+## 🔹 21. Tips & Best Practices for Futures
 - **Leverage is a multiplier of risk, not just profit.** The GA thresholds do not care about your leverage. If you run 20x, keep your Minimum Profit to Exit and DCA spreads wider. If you run 3x, you can scalp tighter.
 - **Max Re-Entries per S/R Level** — Set to 2 or 3. In Futures, stacking 8 entries at the exact same support level because of chop is how accounts blow up. Let the bot wait for the *next* structural level if the first one fails.
 - **Smart S/R Bias + S/R Confluence is the ultimate entry filter.** Confluence gates *where* to enter, Bias gates *which direction*. Together they ensure you're always trading the right side of the right zone — not guessing.
 - **Auto-ATR DCA is your friend.** In derivatives, fixed percentages (like 1%) mean nothing when BTC moves 5% in an hour. Use Re-Entry DCA: Auto Spread mapped to the `long` (4h) timeframe to ensure your DCA net is cast at realistic volatility extremes.
 - **Start with `orderflow_scalp`** on major pairs (BTC, ETH, SOL). These have the thickest order books, giving the GA the best training data.
-- **On Hyperliquid, always configure a Signal Pair.** HL doesn't expose PTH. Point Signal Pair to the equivalent pair on OKX or Binance for full two-layer confirmation. The signal pair just needs to be cycling — a second Gunbot instance or a second active pair on the same instance both work.
+- **On Hyperliquid, always configure a Signal Pair.** HL doesn't expose PTH. Point Signal Pair to the equivalent pair on Binance for full two-layer confirmation. The signal pair just needs to be cycling — a second Gunbot instance or a second active pair on the same instance both work.
 - **Kill Position is a safety net, not a strategy.** Set Kill Position Loss (USD) at a level you'd genuinely accept as a max loss, not as a micro stop-loss. It closes at market. Reserve it for black swan protection, not normal DCA management.
 - **Institutional Trend Mode + AUTO works best on slow timeframes.** On `long` (4h) TF with `smacross`, direction flips once or twice a day at most. Combine with `orderflow_institutional` preset for a clean swing setup that only trades with the macro structure.
-- **Supported Exchanges:** Hyperliquid (Final), dYdX v4 (Final), Binance Futures (Final), and Kraken Futures (Beta) are supported with live PTH and order book depth. Kraken Futures connects via a dedicated real-time WebSocket feed for multi-collateral margin reading — no REST polling, no rate limits. You get the ultimate, uncompromised OrderFlow experience with real tape confirmation on all supported venues.
+- **Watch the Funding Rate tile before entering.** If you're about to open a Long and the funding rate is +0.15%/h (annualized ~1,314%), you're entering a trade where every single hour costs you 0.15% of notional. That's fine for a scalp that lasts 20 minutes. It's catastrophic for a swing trade held overnight.
+- **Use negative funding as a signal, not just a perk.** High negative funding (shorts paying longs) means the market is heavily short-biased. On a strongly negative-funding day, any bullish OF signal is doubly confirmed — the crowd is short, the book shows buying pressure, and you're getting paid to be Long.
+- **Enable Funding Rate Guard on Long-biased strategies.** Set `Max Annualized Funding Rate` to 300–400%. During a bull frenzy when everyone is piling into longs, the Guard silently sits out — then resumes as soon as the crowd unwinds. On Short-biased strategies (or `auto` mode where the bot picks direction independently), consider disabling it or setting it very high.
+- **Kraken Futures traders: watch the `🔮 Next Funding Est.` tile.** Kraken predicts the next period's rate in real time from live order book data. If the estimate is spiking before settlement, you can decide to delay your next entry until after the settlement clears — especially useful if you're about to add a DCA lot.
+- **Supported Exchanges:** Hyperliquid (Final), dYdX v4 (Final), Binance Futures (Final), and Kraken Futures (Final) are supported with live PTH, order book depth, and native Funding Rate telemetry. All four deliver real-time funding data via dedicated WebSocket connections (Binance via 30s REST). You get the ultimate, uncompromised OrderFlow experience with real tape confirmation on all supported venues.
 - **Unified Accounts & Multi-Collateral:** On Hyperliquid, if you hold USDC in Spot and use a Unified Account, it automatically serves as collateral for your perps positions — no transfers needed. On Kraken Futures, BTC/ETH/EUR and other assets count as margin. Use the `orderflow_krakenfutures_full` preset for dynamic collateral reading, or `orderflow_krakenfutures_btc` if you configure in BTC.
-
 ---
-
 ## 🛍️ Get the Strategy
-
-> 🛒 **[Purchase Wick Magic Here](https://www.gunbot.com/devcommunity/wickmagic-futures)**
-
+> 🛒 **[Purchase Wick Magic Futures Here](https://www.gunbot.com/devcommunity/wickmagic-futures)**
 🛠 *To run this strategy on Hyperliquid/dYdX, you need a valid Gunbot Defi license.*
 * Upgrade to Defi from Standard License – $190 → [Purchase here](https://checkout.gunbot.com/crazymop/promoStandardToDefi)
 * Upgrade to Defi from Pro License – $100 → [Purchase here](https://checkout.gunbot.com/crazymop/promoProToDefi)
