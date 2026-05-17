@@ -348,7 +348,7 @@ Wick Magic Futures v1.2.7 adds **native, real-time Funding Rate monitoring** for
 
 ```text
 📌 Mark Price         2174.35
-💸 Funding Rate       -0.0028% / 1h  (green = negative, shorts receive)
+💸 Funding Rate       -0.0028% / 1h  (red = negative, shorts pay longs)
 📊 Cum. Funding       -$0.24 since open
 ⏰ Next Funding       45m 12s
 
@@ -368,7 +368,7 @@ Wick Magic Futures v1.2.7 adds **native, real-time Funding Rate monitoring** for
 
 ```text
 📌 Mark Price         87.43
-💸 Funding Rate       +0.0047% / 8h   (orange = positive, longs pay)
+💸 Funding Rate       +0.0047% / 8h   (green = positive, longs pay)
 ⏰ Next Funding       7h 40m
 
 ```
@@ -385,8 +385,8 @@ Wick Magic Futures v1.2.7 adds **native, real-time Funding Rate monitoring** for
 
 **Funding Rate color coding:**
 
-* 🟢 **Green** — Negative rate. Shorts pay Longs (or rate is very low/near zero). Favorable for Long holders.
-* 🔴 **Red** — Positive rate. Longs pay Shorts. Costly environment for Long positions.
+🟢 Green — Positive rate. Longs pay Shorts. Bullish market sentiment.
+🔴 Red — Negative rate. Shorts pay Longs. Bearish market sentiment.
 
 > **Note on Cumulative Funding:** Hyperliquid and dYdX v4 expose the cumulative funding paid/received **since the current position was opened**. This is displayed in the sidebar as `Cum. Funding` and shows whether funding has been a net positive or negative contributor to your position PnL. On Binance Futures, this value is not available via the API — so `Cum. Funding` is not shown for Binance.
 
