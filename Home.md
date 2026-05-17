@@ -434,33 +434,42 @@ When funding is within limits:
 ### 💡 How to Use Funding Rate Intelligence
 
 **For position management:**
-Watch the `💸 Funding Rate` tile during an open position. If funding suddenly spikes sharply positive while you're Long, the market is getting crowded on your side — consider tightening your trailing stop or taking a partial exit before the inevitable squeeze.
+Watch the `💸 Funding Rate` tile during an open position. If funding suddenly spikes sharply positive while you're Long, the market is getting crowded on your side. Consider tightening your trailing stop or taking a partial exit before the inevitable squeeze.
 
 **For entry decisions:**
-Extremely negative funding (shorts paying heavily) on an asset you want to Short means you'll be *receiving* funding payments for every hour you hold — your carry is positive. That's an additional tailwind on top of your directional trade.
+Extremely positive funding (longs paying heavily) on an asset you want to Short means you'll be *receiving* funding payments for every hour you hold. Your carry is positive. That's an additional tailwind on top of your directional trade. Conversely, if funding is deeply negative and you want to go Short, you'll be *paying* funding every period. That's a headwind eating into your edge.
 
 **For the Guard:**
-Set `FUNDING_RATE_MAX_ANNUAL` conservatively. A rate of 300% APR sounds extreme but in crypto it happens regularly during bull phases. The default suggestion is 300–500% depending on your risk tolerance. Below 200% is overly restrictive and will block too many good entries.
+The Funding Guard is **side-aware**. It only blocks entries when YOUR side is the one paying funding and the annualized cost exceeds the threshold. If you're on the receiving side, the guard never blocks. No need to set negative values. It handles direction automatically.
+
+Set `FUNDING_RATE_MAX_ANNUAL` conservatively. A rate of 300% APR sounds extreme but in crypto it happens regularly during bull phases. The default suggestion is 300-500% depending on your risk tolerance. Below 200% is overly restrictive and will block too many good entries.
+
+**Quick reference:**
+
+| Funding Rate | Direction | Long trader | Short trader |
+|---|---|---|---|
+| Positive (+) | Longs pay Shorts | ❌ You pay | ✅ You receive |
+| Negative (-) | Shorts pay Longs | ✅ You receive | ❌ You pay |
+| Near zero | Balanced | Neutral | Neutral |
 
 **Exchange-specific tips:**
-
-* **Hyperliquid**: Watch `Cum. Funding` to see the real cost of carry since you opened. If it's eating into your theoretical PnL significantly, consider whether the trade thesis still holds.
-* **dYdX v4**: The `🔮 Next Funding Est.` from Kraken and `nextFundingRate` from dYdX give you a **preview of the next settlement** before it happens. If the prediction spikes, you can decide whether to exit before you get hit.
-* **Binance**: The 8-hour settlement window means you have more time to react. Monitor `⏰ Next Funding` — if a settlement is minutes away and the rate is high, consider delaying a new entry until after it passes.
-* **Kraken Futures**: The prediction tile is particularly valuable here — Kraken computes the next period's predicted rate from live order book imbalance, giving you a real-time forward indicator.
+- **Hyperliquid**: Watch the Cum. Funding tile to see the real cost of carry since you opened. If it's eating into your theoretical PnL significantly, consider whether the trade thesis still holds.
+- **dYdX v4**: The Next Funding Est. tile gives you a preview of the next settlement before it happens. If the prediction spikes, you can decide whether to exit before you get hit.
+- **Binance**: The 8-hour settlement window means you have more time to react. Monitor the Next Funding countdown. If a settlement is minutes away and the rate is high, consider delaying a new entry until after it passes.
+- **Kraken Futures**: The prediction tile is particularly valuable here. Kraken computes the next period's predicted rate from live order book imbalance, giving you a real-time forward indicator.
 
 ---
 
 ### Recommended Settings for Funding Rate Guard
 
 | Market Condition | Suggested `FUNDING_RATE_MAX_ANNUAL` |
-| --- | --- |
+|---|---|
 | Conservative (low risk tolerance) | `200%` |
 | Standard (most users) | `300%` |
 | Aggressive (accept higher carry cost) | `500%` |
 | Disabled (trust your OF signal) | `0` (set to 0 to disable) |
 
-> **Pro tip:** During bull market phases, positive funding rates on major pairs routinely hit 200–400% annualized. If you run a short bias strategy (`orderflow_institutional` in SHORT mode), high positive funding is actually **your friend** — you receive funding. In that case, disable the Guard or set it very high. The Guard is primarily useful for Long-biased strategies where high positive funding silently erodes your edge.
+> **Pro tip:** During bull market phases, positive funding rates on major pairs routinely hit 200-400% annualized. If you run a short bias strategy (orderflow_institutional in SHORT mode), high positive funding is actually your friend because you receive funding. In that case, disable the Guard or set it very high. The Guard is most useful for Long-biased strategies where high positive funding silently erodes your edge, or for Short-biased strategies when funding goes deeply negative.
 
 ---
 
