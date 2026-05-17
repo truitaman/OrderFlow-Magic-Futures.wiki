@@ -342,9 +342,6 @@ Wick Magic Futures v1.2.7 adds **native, real-time Funding Rate monitoring** for
 | **Binance Futures** | REST polling (every 30s) | Every 8 hours | Rate per 8h, Mark Price, Next settlement countdown |
 | **Kraken Futures** | WebSocket | Every 1 hour | Current rate + next period prediction, Mark Price, Next settlement countdown |
 
-**Why WebSocket and not REST?**
-REST polling introduces latency and rate-limit risk. The Hyperliquid, dYdX v4, and Kraken adapters all maintain persistent WebSocket connections already open for order book reading. Funding rate data is piggybacked on those same connections at zero extra cost — no new connections, no rate limits, no lag. Binance uses a lightweight REST poll because their Futures WebSocket pushes fragmented frames that require reassembly; 30-second polling is more than sufficient given that Binance settles every 8 hours.
-
 **Sidebar Tiles (per exchange)**
 
 **For Hyperliquid**:
