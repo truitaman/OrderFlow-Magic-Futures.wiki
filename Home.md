@@ -404,13 +404,26 @@ The Guard compares rates on a standardized **annualized %** basis, regardless of
 * **Binance Futures:** `rate × 3 × 365 × 100` (8h × 3 per day × 365 days)
 * **Hyperliquid, dYdX v4, Kraken Futures:** `rate × 24 × 365 × 100` (1h × 24 per day × 365 days)
 
-This means a Binance rate of +0.04% and a Hyperliquid rate of +0.005%/h are both roughly equivalent to ~44% APR — and both would trigger a Guard set to `max annualized: 50%`.
+This means a Binance rate of +0.04% and a Hyperliquid rate of +0.005%/h are both roughly equivalent to ~44% APR — and both would trigger a Guard set to 50%.
 
-**What it blocks:**
+**What it blocks (by default):**
 
 * All new OF entries (LONG and SHORT)
 * All DCA/rebuy orders
 * **Does NOT block exits, partial closes, or trailing stops.** You always close freely.
+
+**Side-Aware Mode**
+By default, the Funding Rate Guard blocks entries whenever the annualized rate exceeds your threshold — regardless of whether your side is paying or receiving. When you enable **Side-Aware Mode**, the guard becomes directional: it only blocks entries when YOUR side would be paying funding. If you are on the receiving side, the guard never fires — funding is your tailwind, not a cost.
+
+| Funding Rate | Your Side | Side-Aware OFF | Side-Aware ON |
+|---|---|---|---|
+| +0.1% (longs pay) | LONG | ⛔ Blocked | ⛔ Blocked (you pay) |
+| +0.1% (longs pay) | SHORT | ⛔ Blocked | ✅ Allowed (you receive) |
+| -0.05% (shorts pay) | SHORT | ⛔ Blocked | ⛔ Blocked (you pay) |
+| -0.05% (shorts pay) | LONG | ⛔ Blocked | ✅ Allowed (you receive) |
+
+**New Entries Only**
+When enabled, the Funding Rate Guard only blocks **brand-new position entries** (when you have no open position). DCA and re-entries into an existing position are allowed even if funding exceeds the threshold. This is useful if you want funding protection for your initial entry but still want to average into a trade that's already in progress.
 
 **Sidebar when Guard is active:**
 
@@ -437,9 +450,11 @@ Watch the `💸 Funding Rate` tile during an open position. If funding suddenly 
 Extremely positive funding (longs paying heavily) on an asset you want to Short means you'll be *receiving* funding payments for every hour you hold. Your carry is positive. That's an additional tailwind on top of your directional trade. Conversely, if funding is deeply negative and you want to go Short, you'll be *paying* funding every period. That's a headwind eating into your edge.
 
 **For the Guard:**
-The Funding Guard is **side-aware**. It only blocks entries when YOUR side is the one paying funding and the annualized cost exceeds the threshold. If you're on the receiving side, the guard never blocks. No need to set negative values. It handles direction automatically.
+Enable **Side-Aware Mode** if you want the guard to work with your direction instead of blindly blocking on any high rate. With Side-Aware ON, a Short trader during a high positive funding phase (longs paying shorts) will never be blocked — they're getting paid. Without Side-Aware, that same high rate blocks everyone regardless of direction.
 
-Set `FUNDING_RATE_MAX_ANNUAL` conservatively. A rate of 300% APR sounds extreme but in crypto it happens regularly during bull phases. The default suggestion is 300-500% depending on your risk tolerance. Below 200% is overly restrictive and will block too many good entries.
+Set **Max Annualized Funding Rate (%)** conservatively. A rate of 300% APR sounds extreme but in crypto it happens regularly during bull phases. The default suggestion is 300–500% depending on your risk tolerance. Below 200% is overly restrictive and will block too many good entries.
+
+Enable **New Entries Only** if you want the guard to protect your initial entry but leave DCA untouched. This is ideal for traders who prefer funding awareness at the start of a new cycle but don't want it interfering once they're already managing a position.
 
 **Quick reference:**
 
@@ -459,14 +474,14 @@ Set `FUNDING_RATE_MAX_ANNUAL` conservatively. A rate of 300% APR sounds extreme 
 
 ### Recommended Settings for Funding Rate Guard
 
-| Market Condition | Suggested `FUNDING_RATE_MAX_ANNUAL` |
+| Market Condition | Suggested Max Annualized Funding Rate (%) |
 |---|---|
 | Conservative (low risk tolerance) | `200%` |
 | Standard (most users) | `300%` |
 | Aggressive (accept higher carry cost) | `500%` |
 | Disabled (trust your OF signal) | `0` (set to 0 to disable) |
 
-> **Pro tip:** During bull market phases, positive funding rates on major pairs routinely hit 200-400% annualized. If you run a short bias strategy (orderflow_institutional in SHORT mode), high positive funding is actually your friend because you receive funding. In that case, disable the Guard or set it very high. The Guard is most useful for Long-biased strategies where high positive funding silently erodes your edge, or for Short-biased strategies when funding goes deeply negative.
+> **Pro tip:** During bull market phases, positive funding rates on major pairs routinely hit 200–400% annualized. If you run a short bias strategy (Institutional preset in SHORT mode), high positive funding is actually your friend because you receive funding — enable **Side-Aware Mode** and you won't be blocked. The Guard is most useful for Long-biased strategies where high positive funding silently erodes your edge, or for Short-biased strategies when funding goes deeply negative.
 
 ---
 
@@ -564,37 +579,114 @@ You can map this to the Period TF, Long TF, or Daily TF.
 
 ## 🔹 16. OrderFlow Presets
 
-Five profiles:
+Wick Magic Futures ships with **10 ready-to-trade profiles** plus a full manual mode. Each preset auto-configures timeframes, profit targets, trailing behavior, session gating, and all internal tuning — while always preserving your personal settings: **Total Capital**, **Trade Size**, **Leverage**, **Futures Exchange**, **Position Direction**, **Entry Cooldown**, **Compound Profits**, **Institutional Absorption**, and **Max Annualized Funding Rate (%)** are never overwritten by a preset switch.
+
+### How Presets Work
+
+Select a **Strategy Preset** from the Gunbot editor dropdown. The engine applies the preset once, then locks — any manual change you make afterward is yours and won't be overwritten unless you switch to a different preset. Switching presets mid-run is fully supported: the engine detects the change on the next tick and re-applies the new profile cleanly.
+
+---
+
+### Standard Profiles
 
 ### `orderflow_scalp`
 
-Fast entries. 5m candles. Designed for 24/7 operation on liquid pairs.
+Fast entries on a 5-minute candle with 4-hour trend context. Designed for 24/7 operation on liquid pairs.
 
-* Tight trailing, tight targets.
-* No Institution Hours gating (runs around the clock).
-* Dump/Pump Protection enabled.
-* Scale Only After Partial Close enabled (No blind scaling up).
+* No Institution Hours gating — runs around the clock.
+* Moderate profit targets and trailing range.
+* S/R Confluence and Smart S/R Bias enabled.
+
+### `orderflow_scalp_fast`
+
+Same 5-minute entry candle as Scalp, but with **1-hour trend context** instead of 4 hours. Reacts faster to trend changes with tighter profit targets and trailing stops. Ideal for volatile markets or pairs with fast-moving structure.
 
 ### `orderflow_institutional`
 
-Slower, higher-conviction entries. 15m candles. Designed for quality setups during active hours.
+Higher-conviction entries on a 15-minute candle with 4-hour trend context. Built for quality over quantity.
 
-* **Institution Hours active** (7 AM – 9 PM UTC, scout mode).
-* Institutional Absorption ON.
-* Wider trailing range, higher profit targets.
+* **Institution Hours active** (7 AM – 9 PM UTC, scout mode outside hours).
+* Institutional Absorption detection ON.
+* Wider trailing range and higher profit targets.
 * Dump/Pump Protection enabled.
+
+### `orderflow_institutional_fast`
+
+Same 15-minute entry candle as Institutional, but with **1-hour trend context**. Combines the session-aware conviction of Institutional with faster trend reactivity and tighter profit targets.
+
+---
+
+### Kraken Futures Profiles
 
 ### `orderflow_krakenfutures_full`
 
-Designed for Kraken Futures traders with multi-collateral portfolios (USD, BTC, ETH, EUR, etc.). The strategy dynamically reads your true available margin in real time via a dedicated WebSocket connection and uses it as your trading budget. Your configured **Total Capital** acts as a per-pair allocation cap, while the live WebSocket data provides the real margin ceiling. Ideal for traders who hold diversified collateral and want the strategy to see their full portfolio value without manual USD conversions.
+For Kraken Futures traders with **multi-collateral portfolios** (USD, BTC, ETH, EUR, etc.). The strategy dynamically reads your true available margin in real time via a dedicated WebSocket connection and uses it as your trading budget. Your configured **Total Capital** acts as a per-pair allocation cap, while the live WebSocket data provides the real margin ceiling.
+
+Uses 5-minute entry candles with 4-hour trend context (same cadence as Scalp).
+
+### `orderflow_krakenfutures_full_fast`
+
+Same as the Full Collateral profile above but with **1-hour trend context**. Tighter targets and faster trailing for more reactive trading on Kraken Futures multi-collateral accounts.
 
 ### `orderflow_krakenfutures_btc`
 
-Built for Kraken Futures traders who hold and think in BTC. Set your **Total Capital** and **Trade Size** directly in Bitcoin — the strategy auto-converts to USD in the background using the live BTC price for precise position sizing. Sidebar metrics (Total Capital, Margin Available, Trading Limit, PnL) display natively in BTC.
+Built for Kraken Futures traders who hold and think in BTC. Set your **Total Capital** and **Trade Size** directly in Bitcoin — the strategy auto-converts everything to USD in the background using the live BTC price. All sidebar metrics (Total Capital, Trading Limit, Used Capital, PnL) display natively in BTC.
+
+Uses 5-minute entry candles with 4-hour trend context.
+
+### `orderflow_krakenfutures_btc_fast`
+
+Same BTC-native experience as above but with **1-hour trend context** and tighter parameters. For Kraken Futures BTC holders who want faster cycle times.
+
+---
+
+### Binance Futures Profiles
+
+### `orderflow_binancefutures_btc`
+
+For Binance Futures traders who want to **set their capital and trade size in BTC** instead of USD. The strategy auto-converts to USD notional using the live BTC price — all position sizing, capital guards, and compound profit tracking operate in real USD behind the scenes, while you configure and monitor everything in BTC.
+
+This is particularly useful for trading pairs like USDT-BTC where the minimum notional (0.001 BTC) makes USD-based sizing impractical at high BTC prices.
+
+Uses 5-minute entry candles with 4-hour trend context (same cadence as Scalp).
+
+### `orderflow_binancefutures_btc_fast`
+
+Same BTC-native configuration as above but with **1-hour trend context**. Tighter profit targets and faster trailing for quicker cycle times on Binance Futures.
+
+---
+
+### Manual Mode
 
 ### `customized`
 
-Full manual control. All parameters are user-defined from scratch — no preset values are applied. Use this when you want to build your own configuration from the ground up.
+Full manual control. All parameters are user-defined — no preset values are applied. The engine only fills missing keys and normalizes types but never overwrites your settings. Use this when you want to build your own configuration from the ground up.
+
+---
+
+### Preset Comparison Table
+
+The table below shows the **key differences** between each profile. All other settings (OrderFlow core, S/R, GA calibration, etc.) are shared across profiles.
+
+| Setting | Scalp | Scalp Fast | Institutional | Inst. Fast | KF Full | KF Full Fast | KF BTC | KF BTC Fast | BF BTC | BF BTC Fast |
+|---|---|---|---|---|---|---|---|---|---|---|
+| **Candle Period (min)** | 5 | 5 | 15 | 15 | 5 | 5 | 5 | 5 | 5 | 5 |
+| **Candle Period (long)** | 240 | 60 | 240 | 60 | 60 | 60 | 60 | 60 | 240 | 60 |
+| **Target ROE (%)** | 1.2 | 1.2 | 2.0 | 1.4 | 0.9 | 0.9 | 0.9 | 0.9 | 1.2 | 0.9 |
+| **Minimum Profit (%)** | 0.9 | 0.9 | 1.2 | 0.8 | 0.6 | 0.6 | 0.6 | 0.6 | 0.9 | 0.6 |
+| **Trailing (%)** | 0.5 | 0.5 | 0.75 | 0.5 | 0.35 | 0.35 | 0.35 | 0.35 | 0.5 | 0.35 |
+| **Min Trail (%)** | 0.3 | 0.3 | 0.4 | 0.3 | 0.2 | 0.2 | 0.2 | 0.2 | 0.3 | 0.2 |
+| **Max Trail (%)** | 2 | 2 | 3 | 2 | 1.5 | 1.5 | 1.5 | 1.5 | 2 | 1.5 |
+| **DCA Drop (%)** | 1 | 1 | 1.5 | 1 | 0.75 | 0.75 | 0.75 | 0.75 | 1 | 0.75 |
+| **Entry Cooldown** | 2 | 2 | 5 | 4 | 2 | 2 | 2 | 2 | 2 | 2 |
+| **Institution Hours** | OFF | OFF | ON | ON | OFF | OFF | OFF | OFF | OFF | OFF |
+| **Dump/Pump Protect** | OFF | OFF | ON | ON | OFF | OFF | OFF | OFF | OFF | OFF |
+| **S/R Proximity (%)** | 1.0 | 1.0 | 1.0 | 0.8 | 0.8 | 0.8 | 0.8 | 0.8 | 1.0 | 0.8 |
+
+**How to read this table:**
+* **Standard vs Fast**: Fast variants use a 1-hour long candle period instead of 4 hours. This makes the trend filter more reactive, and targets/trailing are tightened accordingly for shorter hold times.
+* **Scalp vs Institutional**: Institutional uses 15-minute candles (fewer but higher-conviction entries), wider targets, and enforces Institution Hours. Scalp runs 24/7 with 5-minute candles and tighter targets.
+* **KF / BF variants**: Same core logic as Fast profiles, with automatic collateral handling for their respective exchanges. Set your Total Capital and Trade Size in BTC — the strategy converts everything internally.
 
 ---
 
@@ -606,9 +698,9 @@ Below are the key parameters configurable directly from the Gunbot GUI editor, o
 
 | Parameter | Default | Description |
 | --- | --- | --- |
-| **Strategy Preset** | `orderflow_scalp` | Choose a preset profile (`orderflow_scalp`, `orderflow_institutional`, `orderflow_krakenfutures_full`, `orderflow_krakenfutures_btc`, or `customized`). Automatically adjusts internal logic. |
-| **Total Capital (USD)** | `1000` | Total margin capital this pair can use. Preserved across presets. For Kraken Futures with multi-collateral or Hyperliquid Unified Accounts: set this to your total available margin value in USD — the strategy uses it as the effective margin budget when non-USD collateral is not directly visible to Gunbot. |
-| **Trade Size Per Entry (USD notional)** | `25` | Notional amount used for each individual entry. Actual margin used depends on leverage. |
+| **Strategy Preset** | `orderflow_scalp` | Choose a preset profile. Options: `orderflow_scalp`, `orderflow_scalp_fast`, `orderflow_institutional`, `orderflow_institutional_fast`, `orderflow_krakenfutures_btc`, `orderflow_krakenfutures_btc_fast`, `orderflow_krakenfutures_full`, `orderflow_krakenfutures_full_fast`, `orderflow_binancefutures_btc`, `orderflow_binancefutures_btc_fast`, or `customized`. See Section 16 for a full comparison of what each preset changes. |
+| **Total Capital (USD)** | `1000` | Total margin capital this pair can use. Preserved across presets. For Kraken Futures with multi-collateral: set this to your total available margin value in USD. For BTC collateral presets (KF or BF): set this value in BTC — the strategy auto-converts to USD using the live BTC price. |
+| **Trade Size Per Entry (USD notional)** | `25` | Notional amount used for each individual entry. Actual margin used depends on leverage. For BTC collateral presets: set this value in BTC (e.g. 0.001) — auto-converted to USD notional. |
 | **Compound Profits** | `false` | Automatically adjusts Trade Size after each completed full close by adding/subtracting realized PnL. Hard floor at 25% of base value. |
 | **Warmup Sampling** | `true` | Blocks new Orderflow entries until enough GA calibration samples are collected (default 120–180 samples). |
 | **Compound Profits (Classic TA)** | `false` | Same as Compound Profits but for the classic TA entry branch. |
@@ -753,7 +845,7 @@ Below are the key parameters configurable directly from the Gunbot GUI editor, o
 | **OL Time To Live (seconds)** | `15` | Max seconds a limit order stays open before re-evaluation. |
 | **OL Price Offset** | `0` | Price offset from best level. Range: 0–2. |
 | **OL Close Slippage %** | `0` | Allowed slippage on close orders. Range: 0–0.5%. |
-| **Cancel OL on Side Flip** | `true` | Auto-cancel open limit orders when the position direction flips. |
+
 
 ### Trailing Settings
 
@@ -803,8 +895,10 @@ Below are the key parameters configurable directly from the Gunbot GUI editor, o
 
 | Parameter | Default | Description |
 | --- | --- | --- |
-| **Enable Funding Rate Guard** | `false` | Blocks all new entries and DCA when the annualized funding rate exceeds the configured maximum. Active on Binance Futures (8h × 3 × 365), Kraken Futures (1h × 24 × 365), Hyperliquid (1h × 24 × 365), and dYdX v4 (1h × 24 × 365). Exits, partial closes, and trailing stops are never blocked. |
-| **Max Annualized Funding Rate (%)** | `300` | Maximum annualized funding rate allowed before entries are blocked. Example: 300 blocks entries when the annualized rate exceeds 300% per year. Standard rates during calm markets are 10–50% annualized. During bull frenzies rates can spike to 200–500%+. Recommended range: 200–500. |
+| **Enable Funding Rate Guard** | `false` | Blocks all new entries and DCA when the annualized funding rate exceeds the configured maximum. Active on Binance Futures, Kraken Futures, Hyperliquid, and dYdX v4. Exits, partial closes, and trailing stops are never blocked. |
+| **Max Annualized Funding Rate (%)** | `300` | Maximum annualized funding rate allowed before entries are blocked. Example: 300 blocks entries when the annualized rate exceeds 300% per year. Standard rates during calm markets are 10–50% annualized. During bull frenzies rates can spike to 200–500%+. Recommended range: 200–500. This value is preserved across preset changes. |
+| **Side-Aware Mode** | `false` | When enabled, the guard only blocks entries when YOUR side is paying funding. If you are on the receiving side (e.g. Short during high positive funding), the guard never fires. When disabled, the guard blocks any entry when annualized funding exceeds the threshold regardless of direction. |
+| **New Entries Only** | `false` | When enabled, the funding guard only blocks brand-new position entries (no open position). DCA and re-entries into an existing position are allowed even if funding exceeds the threshold. Useful if you want funding protection for fresh entries but still want to average into an existing trade. |
 
 ### TA Indicators
 
@@ -884,7 +978,7 @@ When you enable Orderflow Mode, the Gunbot sidebar replaces classic metrics with
 
 | Tile | Description |
 | --- | --- |
-| **🎯 Wick Magic v1.2.7** | Active branch: `🌊 OrderFlow (SHORT/LONG)` |
+| **🎯 Wick Magic v1.2.8** | Active branch: `🌊 OrderFlow (SHORT/LONG)` |
 | **ROC (annualized)** | Annualized return on capital since the pair started trading |
 | **🌊 Signal** | Current OB direction: `BULLISH` / `BEARISH` / `NEUTRAL` |
 | **⚖️ Imbalance** | Normalized imbalance score `[-1..+1]` |
@@ -999,15 +1093,15 @@ The bot is managing an open SHORT position, automatically scaling its base size 
 * **Smart S/R Bias + S/R Confluence is the ultimate entry filter.** Confluence gates *where* to enter, Bias gates *which direction*. Together they ensure you're always trading the right side of the right zone — not guessing.
 * **Auto-ATR DCA is your friend.** In derivatives, fixed percentages (like 1%) mean nothing when BTC moves 5% in an hour. Use Re-Entry DCA: Auto Spread mapped to the `long` (4h) timeframe to ensure your DCA net is cast at realistic volatility extremes.
 * **Start with `orderflow_scalp**` on major pairs (BTC, ETH, SOL). These have the thickest order books, giving the GA the best training data.
-* **On Hyperliquid, always configure a Signal Pair.** HL doesn't expose PTH. Point Signal Pair to the equivalent pair on Binance for full two-layer confirmation. The signal pair just needs to be cycling — a second Gunbot instance or a second active pair on the same instance both work.
+* **On Hyperliquid, always configure a Signal Pair.** HL doesn't expose PTH in all pairs. Point Signal Pair to the equivalent pair on Binance Futures for full two-layer confirmation. The signal pair just needs to be cycling with Wick Magic Futures — a second Gunbot instance or a second active pair on the same instance both work.
 * **Kill Position is a safety net, not a strategy.** Set Kill Position Loss (USD) at a level you'd genuinely accept as a max loss, not as a micro stop-loss. It closes at market. Reserve it for black swan protection, not normal DCA management.
-* **Institutional Trend Mode + AUTO works best on slow timeframes.** On `long` (4h) TF with `smacross`, direction flips once or twice a day at most. Combine with `orderflow_institutional` preset for a clean swing setup that only trades with the macro structure.
+* **Institutional Trend Mode + AUTO works best on slow timeframes.** On `long` (4h) TF with `smacross`, direction flips once or twice a day at most. Combine with `orderflow_institutional` preset for a clean swing setup that only trades with the macro structure. If you want faster reactivity, try `orderflow_institutional_fast` — same session-aware logic but with 1-hour trend context.
 * **Watch the Funding Rate tile before entering.** If you're about to open a Long and the funding rate is +0.15%/h (annualized ~1,314%), you're entering a trade where every single hour costs you 0.15% of notional. That's fine for a scalp that lasts 20 minutes. It's catastrophic for a swing trade held overnight.
 * **Use negative funding as a signal, not just a perk.** High negative funding (shorts paying longs) means the market is heavily short-biased. On a strongly negative-funding day, any bullish OF signal is doubly confirmed — the crowd is short, the book shows buying pressure, and you're getting paid to be Long.
 * **Enable Funding Rate Guard on Long-biased strategies.** Set `Max Annualized Funding Rate` to 300–400%. During a bull frenzy when everyone is piling into longs, the Guard silently sits out — then resumes as soon as the crowd unwinds. On Short-biased strategies (or `auto` mode where the bot picks direction independently), consider disabling it or setting it very high.
 * **Kraken Futures traders: watch the `🔮 Next Funding Est.` tile.** Kraken predicts the next period's rate in real time from live order book data. If the estimate is spiking before settlement, you can decide to delay your next entry until after the settlement clears — especially useful if you're about to add a DCA lot.
-* **Supported Exchanges:** Hyperliquid (Final), dYdX v4 (Final), Binance Futures (Final), and Kraken Futures (Final) are supported with live PTH, order book depth, and native Funding Rate telemetry. All four deliver real-time funding data via dedicated WebSocket connections (Binance via 30s REST poll). You get the ultimate, uncompromised OrderFlow experience with real tape confirmation on all supported venues.
-* **Unified Accounts & Multi-Collateral:** On Hyperliquid, if you hold USDC in Spot and use a Unified Account, it automatically serves as collateral for your perps positions — no transfers needed. On Kraken Futures, BTC/ETH/EUR and other assets count as margin. Use the `orderflow_krakenfutures_full` preset for dynamic collateral reading, or `orderflow_krakenfutures_btc` if you configure in BTC.
+* **Supported Exchanges:** Hyperliquid, dYdX v4, Binance Futures, and Kraken Futures are supported with live PTH, order book depth, and native Funding Rate telemetry. All four deliver real-time funding data via dedicated WebSocket connections (Binance via 30s REST poll). You get the ultimate, uncompromised OrderFlow experience with real tape confirmation on all supported venues.
+* **Unified Accounts & Multi-Collateral:** On Hyperliquid, if you hold USDC in Spot and use a Unified Account, it automatically serves as collateral for your perps positions — no transfers needed. On Kraken Futures, BTC/ETH/EUR and other assets count as margin. Use the `orderflow_krakenfutures_full` preset for dynamic collateral reading, or `orderflow_krakenfutures_btc` if you configure in BTC. On Binance Futures, use `orderflow_binancefutures_btc` to set Total Capital and Trade Size directly in BTC — the strategy auto-converts to USD notional behind the scenes.
 
 ---
 
