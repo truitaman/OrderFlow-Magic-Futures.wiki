@@ -636,7 +636,7 @@ Direction derived from the SuperTrend indicator on the selected timeframe (Super
 **`smacross`**
 SMA100 vs SMA200 crossover. SMA100 > SMA200 → LONG. SMA100 < SMA200 → SHORT. The crossover is inherently slower than price-vs-SMA200, generating fewer direction flips and reducing noise on ranging pairs. Best suited for longer timeframes where you want maximum directional stability.
 
-**`emadual`** *(v1.3.0+)*
+**`emadual`** *(v1.2.8+)*
 A two-filter system that requires **both** a daily and a long-timeframe indicator to agree before committing to a direction.
 
 - **EMA33 daily** — the 33-period Exponential Moving Average on daily candles. The number 33 is a practical approximation of 34, which belongs to the Fibonacci sequence — a reference used by professional and institutional traders for decades. On TradingView it is one of the most common moving averages applied on daily charts. When price is above this line the macro bias is bullish; when below it is bearish.
