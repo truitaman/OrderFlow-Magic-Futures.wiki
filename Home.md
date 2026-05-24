@@ -560,9 +560,125 @@ In Futures, holding a losing position while the market trends against you is fat
 
 **Dump & Pump Protection:** During a sharp, confirmed adverse orderbook move, the bot's normal Minimum Profit requirement might be too high for upper DCA lots to exit in time. Dump & Pump Protection temporarily **lowers the profit floor** (e.g., to 0.4%) when the OB confirms adverse pressure — **bearish for LONG positions (dump), bullish for SHORT positions (pump)** — allowing the bot to rapid-fire partial exits and reduce your exposure quickly before the move deepens.
 
-> ⚠️ Hard rule: the position must still be **in profit** (price on the correct side of Break Even) before any exit fires. Closing at a loss is never permitted under any circumstance.
+> ⚠️ Hard rule: the position must still be **in profit** (price on the correct side of Break Even) before any exit fires. Closing at a loss is never permitted — unless **Allow Partial Close Below Entry** is enabled, which permits per-fill profitable reductions below the position average. See [Below-Entry Partial Close](#-below-entry-partial-close-soft-reduction).
 
 **Elastic Trailing:** The bot dynamically widens its trailing stop during high volatility (so you don't get wicked out) and tightens it when the market slows down (to lock in gains). Applies to both LONG and SHORT exits.
+
+---
+
+## 📉 Below-Entry Partial Close (Soft Reduction)
+
+> **Toggle:** `Allow Partial Close Below Entry`  
+> **Default:** `false` (disabled)  
+> **Works with:** Both OrderFlow and Legacy partial close modes, LONG and SHORT
+
+By default, Wick Magic Futures only allows partial closes when the close price is **above your position's average entry** (for LONG) or **below it** (for SHORT). This is a safety measure — the exchange calculates PnL against your average entry, so closing below it registers as a realized loss.
+
+When **Allow Partial Close Below Entry** is enabled, the strategy looks at your position **fill by fill** instead of as one averaged block. If you bought some units at a lower price and the current price is above *that specific fill*, the strategy will close those units — even though the current price is still below your overall position average.
+
+**⚠️ This is technically a soft reduction, not a "profit".** The exchange will report it as a realized loss because it measures against your position's average entry price. However, the specific units being closed were acquired at a lower price — so from a per-fill perspective, they're profitable.
+
+### Why use it
+
+In ranging or slowly recovering markets, your position can get stuck:
+
+- You DCA'd multiple entries at different prices
+- Price recovered above your cheapest fills but hasn't reached your average entry yet
+- Standard partial close is blocked — nothing happens, position is frozen
+- You wait... and the market drops again
+
+With this toggle, the cheap fills get closed while they're profitable. This **reduces your exposure** and **captures the volatility** instead of sitting frozen waiting for a full recovery that may never come.
+
+### Example — LONG position
+
+```
+Fill 1:  Buy 1.0 ETH @ $2,500
+Fill 2:  Buy 1.0 ETH @ $2,000
+Fill 3:  Buy 1.0 ETH @ $1,800
+
+Position:  3.0 ETH
+Avg Entry: $2,100 (exchange-reported)
+Current price: $1,850
+```
+
+| | Standard mode | Below-Entry mode |
+|---|---|---|
+| Can close Fill 3? | ❌ No — $1,850 < $2,100 avg entry | ✅ Yes — $1,850 > $1,800 fill price |
+| Exchange reports | — | Realized loss (~$250) |
+| Actual fill P&L | — | +$50 on that 1.0 ETH |
+| Remaining position | 3.0 ETH @ $2,100 | 2.0 ETH (expensive fills remain) |
+
+After the partial close, the exchange recalculates your average entry **downward** (the "loss" gets absorbed). But the **true cost** of your remaining 2.0 ETH is actually **higher** — you sold the cheap fill and kept the expensive ones. This is why the strategy tracks True Cost Basis.
+
+### Example — SHORT position
+
+```
+Fill 1:  Short 1.0 SOL @ $150
+Fill 2:  Short 1.0 SOL @ $180
+Fill 3:  Short 1.0 SOL @ $200
+
+Position:  3.0 SOL SHORT
+Avg Entry: $176.67 (exchange-reported)
+Current price: $195
+```
+
+| | Standard mode | Below-Entry mode |
+|---|---|---|
+| Can close Fill 3? | ❌ No — $195 > $176.67 avg entry | ✅ Yes — $195 < $200 fill price |
+| Exchange reports | — | Realized loss |
+| Actual fill P&L | — | +$5 on that 1.0 SOL |
+| Effect | Position frozen | Exposure reduced |
+
+### True Cost Basis (TCB)
+
+This is the critical safety mechanism. Without it, below-entry partials would corrupt your GAIN target.
+
+**The problem:** after closing cheap fills below entry, the exchange's average entry drifts lower (for LONG). If your GAIN target still uses the exchange entry, it would trigger too early — and the final close could be a net loss because you kept only the expensive fills.
+
+**The solution:** Wick Magic tracks the **true weighted average cost** of your remaining fills. When TCB is active, the GAIN target is calculated from TCB instead of the exchange entry.
+
+```
+Before partial:  TCB = $2,100 (same as exchange entry)
+After closing Fill 3 (1.0 @ $1,800):
+  Remaining fills = Fill 1 ($2,500) + Fill 2 ($2,000)
+  TCB = ($2,500 + $2,000) / 2.0 = $2,250  ← real cost now
+  Exchange entry = ~$1,971  ← distorted, NOT used for GAIN
+```
+
+### TCB Persistence
+
+TCB is stored in two places for crash safety:
+
+- **Store** (`tcbTotalCost`, `tcbTotalQty`) — hot state, updated every tick
+- **Config** (`OF_TRUE_COST_BASIS`) — written to `config.js` on every below-entry partial close. Survives restarts, store wipes, and JSON reconstruction from the exchange
+
+If you need to recover from corrupted data, set `OF_TRUE_COST_BASIS` in your pair overrides to the correct value. Set it to `0` to force re-seeding from your current orders array on the next tick. On full position close, TCB resets to 0 automatically.
+
+### What You See
+
+**Sidebar:** a `📊 True Cost` tile showing your TCB value and drift % vs exchange entry. Green when tracking normally, red when TCB > exchange entry (expected — remaining fills are the expensive ones).
+
+**Chart:** below-entry partial close targets appear as **orange lines** (instead of normal pink), making it easy to distinguish which partials are below your average entry.
+
+### ⚠️ Important warnings
+
+1. **The exchange will show realized losses.** This is expected. The exchange doesn't know your per-fill intent — it sees every close below avg entry as a loss. Your net P&L across the full position cycle should be the same or better.
+2. **Your GAIN target shifts up.** After removing cheap fills, the remaining position is more expensive. TCB handles this automatically, but be aware that your full-close target will be higher than what the exchange entry suggests.
+3. **Works best with multiple DCA entries at spread prices.** If all your fills are clustered at similar prices, there won't be any "cheap fills" to close. The feature shines with wide DCA spreads.
+4. **FUTURES_MIN_CLOSE_PROFIT still applies.** The minimum ROE% floor is calculated against the fill price (not avg entry) when below-entry mode is active.
+
+### When to enable this
+
+✅ Ranging markets where price bounces between your DCA levels but never fully recovers. Wide DCA spreads where bottom fills keep getting profitable and then dropping again. Pairs with high volatility but no sustained trend — capture the chop instead of waiting.
+
+❌ Strong trending markets where a full recovery is likely — standard mode is more efficient. Positions with only 1-2 entries at similar prices — nothing to "reduce" profitably.
+
+### Interaction with other features
+
+- **Compound Profits**: TCB and Compound are independent trackers. Both can run simultaneously.
+- **Dump & Pump Protection**: Below-entry partials still respect `OF_PARTIAL_DUMP_PROTECT` — the lowered profit floor applies to the fill-based ROE calculation.
+- **Kill Position**: Uses unrealized PnL from the exchange, not TCB. If KILL_POSITION triggers, it closes the full position regardless of TCB state.
+- **Same Ratio**: Compatible. Only the price gate changes, not the sizing logic.
 
 ---
 
@@ -834,6 +950,8 @@ Below are the key parameters configurable directly from the Gunbot GUI editor, o
 | **Same Ratio for Closes** | `true` | Partial closes use the same size ratio as entries. |
 | **Legacy Fast Partial Close** | `true` | Use the fast legacy partial close path (lot-by-lot immediate dispatch). |
 | **Partial Close: Orderflow Gate** | `false` | Decouple partial sell method from entry method — use OF exit gate for partial closes even when entries are classic TA. |
+| **Allow Partial Close Below Entry** | `false` | Close individual fills that are profitable even when price is below avg entry. Tracks True Cost Basis (TCB) automatically. See [Below-Entry Partial Close](#-below-entry-partial-close-soft-reduction). |
+| **True Cost Basis (auto)** | `0` | Auto-maintained weighted average cost of remaining fills after below-entry partials. Set to `0` to force re-seed from orders. Do not modify unless recovering from data loss. |
 
 ### Limit Orders
 
@@ -997,6 +1115,7 @@ When you enable Orderflow Mode, the Gunbot sidebar replaces classic metrics with
 | **🏗️ S/R zone** | DCA count vs max at the active S/R level (e.g. `2/3`) |
 | **🐋 Absorption** | Institutional absorption detection: `ON` / `OFF` |
 | **💰 Compound** | Compound offset: `+0.41 → 20.41 USD` |
+| **📊 True Cost** | True Cost Basis after below-entry partials: `$2,250.00 (+3.42%)`. Shows TCB value and drift vs exchange entry. Only visible when Allow Partial Close Below Entry is enabled. |
 | **🏦 Inst. Hours** | `FULL POWER` / `SCOUT` / `BLOCKED` with current UTC hour |
 | **CMC FGI Index** | Live CMC Fear & Greed Index with sentiment band |
 | **FGI Buy Gate** | `ALLOW` / `BLOCK` — whether FGI permits new entries |
