@@ -177,6 +177,64 @@ The `@ binanceFutures` suffix only appears when the signal exchange differs from
 
 ---
 
+## ⚡ Volatility Percentile Gate
+
+*Automatically raises entry thresholds when the market gets too choppy. Fewer entries in chaos, full power in clean conditions.*
+
+### What It Does
+
+In high-volatility environments, the orderbook imbalance signal generates more noise — false breakouts, whipsaws, and traps become more frequent. The Volatility Percentile Gate watches the ATR (Average True Range) over a rolling window of recent candles and compares the current ATR to its own history. If the current ATR is higher than a configured percentile of that history, the entry thresholds are automatically raised, making it harder for the OrderFlow signal to trigger a new entry.
+
+This is **not** the same as the GA recalibration that fires every 4 hours when ATR shifts — that retrains the thresholds entirely. The Vol Gate is an **overlay** that temporarily multiplies the existing thresholds in real-time. When volatility cools down, the gate deactivates and thresholds return to normal instantly.
+
+### How It Works
+
+1. On every new candle, the bot records the current ATR value into a rolling history (FIFO — oldest values are dropped when the window is full).
+2. The current ATR is ranked against that history as a percentile (P0 = lowest ever, P100 = highest ever).
+3. If the current ATR percentile exceeds your configured **Volatility Percentile Gate**, the buy/sell thresholds from the GA are multiplied by the **Vol Gate Threshold Multiplier**.
+4. This makes entries harder to trigger — the imbalance needs to be stronger to pass the gate.
+
+The gate stacks with Institution Hours scout multiplier. If both are active at the same time, both multipliers apply.
+
+### Warmup Period
+
+The gate needs a minimum of **20 ATR samples** before it activates. Until then, the sidebar shows `warming (X/20)` and no filtering is applied. The warmup speed depends on the selected timeframe:
+
+- **`period`** (e.g. 5m candles) → 20 samples in ~100 minutes. Fastest warmup, reacts to intra-candle spikes.
+- **`long`** (e.g. 4h candles) → 20 samples in ~3.3 days. Smoother, detects sustained regime changes.
+- **`daily`** (1D candles) → 20 samples in ~20 days. Broadest macro view.
+
+**Recommendation:** Use `period` for protection against sudden dumps/pumps (reacts immediately). Use `long` for filtering prolonged choppy regimes. The `period` timeframe is the best general-purpose choice because the gate is designed to raise entry thresholds — you want it to react fast when volatility spikes, not hours later.
+
+### Example — USDT-ZEC on Binance Futures
+
+```text
+Volatility Percentile Gate:     80
+Vol Gate Lookback (candles):    100
+Vol Gate Threshold Multiplier:  1.5
+Vol Gate Timeframe:             period
+```
+
+The bot collects the last 100 ATR values from 5-minute candles. If the current ATR is higher than 80% of those values (P80+), the GA thresholds are multiplied by 1.5×.
+
+Normal conditions: GA says `buyTh = 0.35` → entry fires at imbalance ≥ 0.35.
+Vol Gate active (P85): `buyTh = 0.35 × 1.5 = 0.525` → entry needs imbalance ≥ 0.525 to fire.
+
+Result: in calm markets you trade normally; when ZEC starts whipsawing, the bot demands a much stronger signal before risking capital.
+
+### Sidebar
+
+```text
+⚡ Vol Gate    P45 / 80                  ← ATR at percentile 45, below gate (80). Normal trading.
+⚡ Vol Gate    P88 / 80 ⚠️×1.5           ← ATR at percentile 88, ABOVE gate. Thresholds raised ×1.5.
+⚡ Vol Gate    P72 / 80 (long)           ← Using 4h ATR. Normal trading.
+⚡ Vol Gate    warming (15/20)           ← Not enough samples yet. No filtering applied.
+```
+
+When disabled (set to 0): the tile does not appear.
+
+---
+
 ## 🔹 9. Kill Position — USD Hard Stop & Trailing Stop
 
 *Your last line of defence. Independent of everything. Always watching.*
@@ -189,32 +247,64 @@ It is not a stop-loss in the traditional sense. It does not interact with the no
 
 The uPnL value is read **directly from the exchange adapter** (Hyperliquid, dYdX, Binance, Kraken) — it already includes accumulated funding fees. This is your true net exposure at the time of the check, not a guessed calculation.
 
+### Kill Position Mode
+
+Kill Position supports two modes, selectable via **Kill Position Mode** in the GUI:
+
+**USD Mode (default)** — Fixed dollar thresholds. You set a flat USD amount for the hard stop, trail distance, and take profit. Simple and predictable: "$100 stop means $100 stop" regardless of the pair or volatility.
+
+**ATR Mode** — Dynamic thresholds that auto-scale with volatility and position size. Instead of a fixed dollar amount, the stop/trail/TP are calculated as:
+
+```
+threshold = multiplier × ATR × position_qty
+```
+
+This means on a volatile pair like USDT-ZEC with a high ATR, the stop is naturally wider than on a stable pair like USDT-BTC. As volatility contracts, the stop tightens automatically. No manual tuning needed per pair.
+
+**Example — USDT-ZEC on Binance Futures (ATR Mode):**
+
+```text
+Kill Position Mode:              ATR
+KP ATR Hard Stop Multiplier:     2.2
+KP ATR Trail Distance Multiplier: 1.4
+KP ATR Take Profit Multiplier:   3.0
+```
+
+If ZEC's current ATR is $1.50 and your position is 10 ZEC:
+- Hard stop = 2.2 × $1.50 × 10 = **-$33.00** (kills if uPnL drops to -$33)
+- Trail distance = 1.4 × $1.50 × 10 = **$21.00** from peak uPnL
+- Take profit = 3.0 × $1.50 × 10 = **+$45.00** (kills at +$45 profit)
+
+Next day, ZEC volatility drops and ATR becomes $0.80:
+- Hard stop auto-tightens to 2.2 × $0.80 × 10 = **-$17.60**
+- Trail distance tightens to 1.4 × $0.80 × 10 = **$11.20**
+- Take profit tightens to 3.0 × $0.80 × 10 = **+$24.00**
+
+No config change needed — it adapts by itself.
+
 **Mode 1: Hard Stop (Kill Position Loss (USD))**
-Define a maximum tolerable loss in USD. If unrealized PnL drops to or below the negative of your Kill Position Loss (USD), the position is closed at market immediately.
+Define a maximum tolerable loss in USD. If unrealized PnL drops to or below the negative of your Kill Position Loss (USD), the position is closed at market immediately. In ATR mode, this threshold is calculated dynamically from **KP ATR Hard Stop Multiplier**.
 
 ```text
 Enable Kill Position (uPnL Stop): true
-Kill Position Loss (USD):         100      ← close if uPnL <= -$100
-
+Kill Position Loss (USD):         100      ← close if uPnL <= -$100 (USD mode)
 ```
 
 **Mode 2: Trailing Stop (Enable Trailing Stop)**
-The trailing mode adds a **profit-protection layer** on top of the hard stop. The bot continuously tracks the **peak unrealized PnL** reached during the life of the position. If the current uPnL drops more than your Trail Distance (USD) below that peak, the kill fires.
+The trailing mode adds a **profit-protection layer** on top of the hard stop. The bot continuously tracks the **peak unrealized PnL** reached during the life of the position. If the current uPnL drops more than your Trail Distance below that peak, the kill fires. In ATR mode, the trail distance is calculated from **KP ATR Trail Distance Multiplier**.
 
 ```text
 Enable Kill Position (uPnL Stop): true
 Enable Trailing Stop:             true
-Trail Distance (USD):             50   ← close if uPnL drops $50 from peak
-
+Trail Distance (USD):             50   ← close if uPnL drops $50 from peak (USD mode)
 ```
 
 **Mode 3: Flat USD Take Profit (Kill Position Take Profit (USD))**
-A fixed dollar profit target independent of ROE percentage. If your unrealized PnL reaches +$X, the position closes immediately at market — no trailing, no waiting for an OF signal. Ideal for small entries where a flat dollar target makes more practical sense than a percentage.
+A fixed dollar profit target independent of ROE percentage. If your unrealized PnL reaches +$X, the position closes immediately at market — no trailing, no waiting for an OF signal. In ATR mode, use **KP ATR Take Profit Multiplier** (set to 0 to disable).
 
 ```text
 Enable Kill Position (uPnL Stop): true
-Kill Position Take Profit (USD):  30   ← close as soon as uPnL >= +$30
-
+Kill Position Take Profit (USD):  30   ← close as soon as uPnL >= +$30 (USD mode)
 ```
 
 All three modes are independent and can be combined. Hard stop and trailing run in parallel. Take profit fires on its own.
@@ -225,16 +315,52 @@ All three modes are independent and can be combined. Hard stop and trailing run 
 * It fires on every tick while a position is open. There is no cooldown between checks.
 * The peak tracker resets to zero automatically when the position is fully flat.
 * A **GUI notification** fires at the moment the kill triggers, displaying the reason (hard stop, trailing stop, or take profit) and the exact PnL at close.
+* When ATR mode is active, the logs include the full formula (e.g. `2.2×ATR×qty`) for easy diagnostics.
 
 **Sidebar**
 
-```text
-🔪 Kill Position    Trail: peak $4.20 | dist $50
+When ATR mode is active, the sidebar shows the `[ATR]` tag and the calculated thresholds:
 
+```text
+🔪 Kill Position    $-2.10 / -$33.0 [ATR] | TP +$45.0 | Trail: peak $12.3 → stop $-8.7
 ```
 
-When only hard stop is active: `🔪 Kill Position    HARD STOP only`
+When USD mode is active: `🔪 Kill Position    $-2.10 / -$100 | Trail: peak $12.3 → stop $-37.8`
 When disabled: `🔪 Kill Position    OFF`
+
+### Circuit Breaker — Daily Realized PnL Limit
+
+*Prevents runaway losses in a single trading day.*
+
+The Circuit Breaker is a daily safety net that tracks the **accumulated realized PnL** (from full closes, partial closes, and kill position exits) across the entire day. If your realized losses for the day exceed a configured percentage of your CAPITAL, all new entries — both OrderFlow and TA — are blocked until UTC midnight.
+
+This protects against cascading kills: if a pair hits Kill Position three times in a volatile day, the Circuit Breaker stops the bot from opening a fourth position that could lose even more.
+
+**How it works:**
+1. Every time a position is closed (full sell, partial sell, or kill), the realized PnL is added to the daily accumulator.
+2. At UTC midnight, the accumulator resets to zero automatically.
+3. If the accumulator drops below -X% of CAPITAL, all entries are blocked. Exits and trailing continue normally — the bot can still close positions to protect you, it just won't open new ones.
+
+**Example — USDT-ZEC on Binance Futures:**
+
+```text
+Circuit Breaker — Max Daily Loss %: 3.5
+CAPITAL:                            400
+```
+
+Threshold = 3.5% of $400 = **-$14.00**
+
+If ZEC kills at -$8, then re-enters and kills again at -$7, the daily accumulator reaches -$15.00 → exceeds the -$14 threshold → **all entries blocked** until midnight UTC. The bot won't try to catch the falling knife a third time.
+
+Set to `0` to disable (default).
+
+**Sidebar:**
+
+```text
+🚨 Circuit Breaker    $-15.00 / -$14.0 ⛔     ← entries blocked
+🚨 Circuit Breaker    $-5.20 / -$14.0          ← within limits, normal trading
+🚨 Circuit Breaker    OFF                      ← disabled (0%)
+```
 
 ---
 
@@ -863,6 +989,11 @@ Below are the key parameters configurable directly from the Gunbot GUI editor, o
 | **Kill Position Loss (USD)** | `100` | Maximum tolerable loss in USD. Closes position immediately if unrealized PnL (funding-adjusted, from exchange) drops to or below -$X. Range: 10–1000. |
 | **Trail Distance (USD)** | `50` | Trail distance in USD from peak uPnL. Example: peak was +$200, trail is $50 → kill fires at +$150 uPnL. Range: 5–500. |
 | **Kill Position Take Profit (USD)** | `0` | Flat USD take profit target. If unrealized PnL reaches +$X the position closes immediately. Set to 0 to disable. Independent of ROE trailing — ideal for small entries where a fixed dollar target makes more sense than a percentage. Range: 0–1000. |
+| **Kill Position Mode** | `USD` | `USD` = fixed dollar thresholds (classic). `ATR` = dynamic thresholds that scale with volatility and position size. In ATR mode, stop/trail/TP are computed as multiplier × ATR × position_qty, auto-adjusting per pair and market conditions. |
+| **KP ATR Hard Stop Multiplier** | `2.2` | ATR mode only. Hard stop distance = this × ATR × position_qty. Higher = wider stop. Example: 2.2 × ATR of $1.50 × 10 qty = -$33 kill threshold. Range: 0.5–5. |
+| **KP ATR Trail Distance Multiplier** | `1.4` | ATR mode only. Trail distance from peak uPnL = this × ATR × position_qty. Lower = tighter trail. Range: 0.2–4. |
+| **KP ATR Take Profit Multiplier** | `0` | ATR mode only. Take profit = this × ATR × position_qty. Set to 0 to disable. Example: 3.0 × ATR of $1.50 × 10 qty = +$45 TP. Range: 0–6. |
+| **Circuit Breaker — Max Daily Loss %** | `0` | Daily realized PnL circuit breaker. If accumulated realized losses for the day exceed this % of CAPITAL, all new entries (OF and TA) are blocked until UTC midnight. Set to 0 to disable. Example: 3.5 means stop opening new positions after losing 3.5% of your CAPITAL in one day. Range: 0–20. |
 
 ### Smart Capital Management
 
@@ -910,6 +1041,10 @@ Below are the key parameters configurable directly from the Gunbot GUI editor, o
 | **Exit: Ignore All OF Conditions** | `false` | Completely bypass all orderflow exit conditions. Exits fire on profit target and trailing only. Use with caution. |
 | **Partial Close: TA Exit Signal** | `true` | Allow partial closes triggered by HA color flip (TA signal) in addition to orderflow conditions. |
 | **Min Position Size to Close (USD)** | `5` | Minimum position notional in USD before any close is attempted. Prevents trying to close dust positions too small to execute. Set to 0 to disable. |
+| **Volatility Percentile Gate** | `0` | When ATR is above this percentile of recent history, entry thresholds are raised by the multiplier below. Reduces entries during extreme volatility (chop/whipsaw). Set to 0 to disable. Example: 80 means thresholds are raised when ATR is higher than 80% of recent candles. Range: 0–99. |
+| **Vol Gate Lookback (candles)** | `100` | Number of candles to consider for the ATR percentile calculation. Larger window = smoother, slower adaptation. Range: 20–500. |
+| **Vol Gate Threshold Multiplier** | `1.5` | When the vol gate is active, entry thresholds (buyTh/sellTh) are multiplied by this value, making entries harder to trigger. 1.5 = 50% harder thresholds. Stacks with Institution Hours scout multiplier. Range: 1–3. |
+| **Vol Gate Timeframe** | `period` | Which ATR timeframe to use for the volatility percentile calculation. `period` = standard candle period (e.g. 5m), `long` = PERIOD_LONG candles, `daily` = 1D candles. |
 
 ### Smart S/R Bias
 
@@ -1149,7 +1284,9 @@ When you enable Orderflow Mode, the Gunbot sidebar replaces classic metrics with
 | **🎗️ Dyn Trailing** | Current dynamic trailing % |
 | **🔻 Trailing Stop** | Current absolute trailing stop price |
 | **🌊 Partial SELL** | `ACTIVE` / `READY` — partial close state |
-| **🔪 Kill Position** | `OFF` / `HARD STOP only` / `Trail: peak $X.XX | dist $Y` |
+| **🔪 Kill Position** | `OFF` / `$-2.10 / -$100` (USD mode) / `$-2.10 / -$33.0 [ATR]` (ATR mode). Shows current uPnL vs kill threshold, trail info, and TP target. ATR mode shows `[ATR]` tag with dynamically calculated thresholds. |
+| **🚨 Circuit Breaker** | `OFF` / `$-5.20 / -$14.0` (within limits) / `$-15.00 / -$14.0 ⛔` (entries blocked). Daily realized PnL accumulator vs threshold. Resets at UTC midnight. |
+| **⚡ Vol Gate** | `warming (15/20)` (collecting samples) / `P45 / 80` (normal, ATR below gate) / `P88 / 80 ⚠️×1.5` (active, thresholds raised). Only visible when Volatility Percentile Gate > 0. Shows ATR timeframe when not `period` (e.g. `(long)`). |
 | **Order Type** | `🧱 Limit` (OL mode) / `💸 Market` |
 
 ---
