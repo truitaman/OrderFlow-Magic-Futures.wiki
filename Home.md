@@ -618,14 +618,14 @@ Enable **New Entries Only** if you want the guard to protect your initial entry 
 **The Problem with Fixed Direction in AUTO Mode**
 When Position Direction is set to `auto`, the bot decides each tick whether to go Long or Short based on a trend indicator. The default method uses SuperTrend on the main period — which works well on trending markets but can produce noisy directional flips on choppy pairs or when the period TF is too fast.
 
-**Institutional Trend Mode** replaces the default auto-direction logic with a choice of three well-established macro bias methods, each configurable on any timeframe.
+**Institutional Trend Mode** replaces the default auto-direction logic with a choice of four well-established macro bias methods, each configurable on any timeframe.
 
 **Architecture: Direction vs Entry**
 Institutional Trend Mode is a **direction selector only**. It answers one question: *should we be Long or Short right now?* It does not gate entries. Once the direction is set, the full OrderFlow signal pipeline (imbalance, S/R confluence, trap detection, absorption) still runs as normal and validates whether to actually fire an order.
 
 This separation is deliberate and critical. **Trend = direction. OF = entry validator. These two layers never interfere with each other.**
 
-**The Three Engines (Institutional Trend Engine)**
+**The Four Engines (Institutional Trend Engine)**
 
 **`sma200`** *(default)*
 Price above the 200-period SMA → LONG. Price below → SHORT. Clean, classic, and widely respected as a macro filter. No parameters to tune beyond the timeframe.
@@ -635,6 +635,30 @@ Direction derived from the SuperTrend indicator on the selected timeframe (Super
 
 **`smacross`**
 SMA100 vs SMA200 crossover. SMA100 > SMA200 → LONG. SMA100 < SMA200 → SHORT. The crossover is inherently slower than price-vs-SMA200, generating fewer direction flips and reducing noise on ranging pairs. Best suited for longer timeframes where you want maximum directional stability.
+
+**`emadual`** *(v1.3.0+)*
+A two-filter system that requires **both** a daily and a long-timeframe indicator to agree before committing to a direction.
+
+- **EMA33 daily** — the 33-period Exponential Moving Average on daily candles. The number 33 is a practical approximation of 34, which belongs to the Fibonacci sequence — a reference used by professional and institutional traders for decades. On TradingView it is one of the most common moving averages applied on daily charts. When price is above this line the macro bias is bullish; when below it is bearish.
+- **EMA200 long TF** — the 200-period Exponential Moving Average on your configured long timeframe (e.g., 1h or 4h). This confirms whether the medium-term structure agrees with the daily picture.
+
+**How the two filters interact:**
+
+| EMA33 daily | EMA200 long TF | Result |
+|---|---|---|
+| Price above | Price above | **LONG** |
+| Price below | Price below | **SHORT** |
+| Disagreement | Disagreement | **SuperTrend tiebreaker** |
+
+When the two filters agree, the bot trades in that direction with full conviction. When they disagree — for example, the daily is still bullish but the 4h has already broken below its EMA200 — the bot treats the situation as ambiguous and defers to the SuperTrend direction instead of forcing a side.
+
+**Why this matters in practice:**
+Standard moving average filters can lag. A single SMA200 on a daily chart may stay bullish for weeks into a bear market because SMA lines are slow. EMA33 reacts faster to price changes while still operating on daily candles — so a real macro reversal shows up earlier, before a significant drawdown builds. The EMA200 on the long TF adds a second sanity check from a shorter perspective. Together they provide capital preservation in prolonged bear moves while remaining reactive enough to catch trend resumptions.
+
+**The `CONFLICT` state:**
+When both EMAs disagree you will see `CONFLICT` displayed in amber in the sidebar. This is not an error — it means the market is in a transitional zone. The bot continues trading using the SuperTrend tiebreaker but the amber color is a visual reminder that macro conviction is lower.
+
+**`emadual` is best paired with `Institutional Trend Timeframe: long`** set to your 4h candle period (e.g., `PERIOD_LONG: 240`). This gives you EMA33 daily as the macro lens and EMA200 4h as the structural confirmation — the classic combination used in professional trading environments.
 
 **Timeframe Selection (Institutional Trend Timeframe)**
 
@@ -967,7 +991,7 @@ Below are the key parameters configurable directly from the Gunbot GUI editor, o
 | Parameter | Default | Description |
 | --- | --- | --- |
 | **⭐ Enable Institutional Trend** | `true` | Replaces the default AUTO direction logic with a configurable macro trend method. Only applies when Position Direction is `auto`. Does not gate entries — direction only. |
-| **Institutional Trend Engine** | `supertrend` | Macro bias method: `sma200` (price vs SMA200), `smacross` (SMA100 vs SMA200 cross), `supertrend` (SuperTrend direction). |
+| **Institutional Trend Engine** | `supertrend` | Macro bias method: `sma200` (price vs SMA200), `smacross` (SMA100 vs SMA200 cross), `supertrend` (SuperTrend direction), `emadual` (EMA33 daily + EMA200 long TF — dual filter, conflict uses SuperTrend tiebreaker). |
 | **Institutional Trend Timeframe** | `long` | Timeframe for the Institutional Trend indicator: `period` (main TF), `long` (HTF), `daily`. |
 | **Enable Trend Shield (Entry Gate)** | `false` | Block entries when trend signals are against your position direction. Independent of Institutional Trend — this is an entry gate, not a direction selector. |
 | **Trend Shield Engine** | `supertrend` | Engine for Trend Shield: `supertrend`, `sma200`, `confirm`. |
@@ -1337,7 +1361,7 @@ The bot is managing an open SHORT position, automatically scaling its base size 
 | **Cross-exchange signals** | None | Signal Pair + Signal Exchange |
 | **Emergency exit** | Kill Position (USD hard stop + trailing from peak uPnL + flat TP) | Kill Position (USD hard stop + trailing from peak uPnL + flat TP) |
 | **Liquidation safety** | Liquidation Guard (percentage-based distance buffer) | Liquidation Guard (percentage-based distance buffer) |
-| **AUTO direction logic** | Institutional Trend Mode (sma200 / supertrend / smacross) | Institutional Trend Mode (sma200 / supertrend / smacross) |
+| **AUTO direction logic** | Institutional Trend Mode (sma200 / supertrend / smacross / emadual) | Institutional Trend Mode (sma200 / supertrend / smacross / emadual) |
 | **Funding awareness** | Live rate, countdown, cumulative carry cost, annualized Guard | Live rate, countdown, cumulative carry cost, annualized Guard |
 
 ---
@@ -1352,6 +1376,7 @@ The bot is managing an open SHORT position, automatically scaling its base size 
 * **On Hyperliquid, always configure a Signal Pair.** HL doesn't expose PTH in all pairs. Point Signal Pair to the equivalent pair on Binance Futures for full two-layer confirmation. The signal pair just needs to be cycling with Wick Magic Futures — a second Gunbot instance or a second active pair on the same instance both work.
 * **Kill Position is a safety net, not a strategy.** Set Kill Position Loss (USD) at a level you'd genuinely accept as a max loss, not as a micro stop-loss. It closes at market. Reserve it for black swan protection, not normal DCA management.
 * **Institutional Trend Mode + AUTO works best on slow timeframes.** On `long` (4h) TF with `smacross`, direction flips once or twice a day at most. Combine with `orderflow_institutional` preset for a clean swing setup that only trades with the macro structure. If you want faster reactivity, try `orderflow_institutional_fast` — same session-aware logic but with 1-hour trend context.
+* **`emadual` is the recommended mode if you want capital protection in bear markets.** Set `Institutional Trend Timeframe: long` and `PERIOD_LONG: 240` (4h candles). The bot will only trade Long when both the daily EMA33 and the 4h EMA200 are below price — meaning both the macro and medium-term structure agree. In a bear market where SMA200 is still lagging bullish, the EMA33 daily reacts earlier and switches the bot to SHORT before the drawdown deepens. If you see `CONFLICT` in the sidebar, the two filters disagree — the bot will use SuperTrend as a tiebreaker and keep trading, but treat it as a signal to review your pair's macro context manually.
 * **Watch the Funding Rate tile before entering.** If you're about to open a Long and the funding rate is +0.15%/h (annualized ~1,314%), you're entering a trade where every single hour costs you 0.15% of notional. That's fine for a scalp that lasts 20 minutes. It's catastrophic for a swing trade held overnight.
 * **Use negative funding as a signal, not just a perk.** High negative funding (shorts paying longs) means the market is heavily short-biased. On a strongly negative-funding day, any bullish OF signal is doubly confirmed — the crowd is short, the book shows buying pressure, and you're getting paid to be Long.
 * **Enable Funding Rate Guard on Long-biased strategies.** Set `Max Annualized Funding Rate` to 300–400%. During a bull frenzy when everyone is piling into longs, the Guard silently sits out — then resumes as soon as the crowd unwinds. On Short-biased strategies (or `auto` mode where the bot picks direction independently), consider disabling it or setting it very high.
