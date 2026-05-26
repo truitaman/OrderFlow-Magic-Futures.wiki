@@ -72,6 +72,9 @@ When S/R Confluence is enabled, orderflow entries are only allowed when the pric
 - **In a Long:** It will **block** you from opening a long if you are right underneath an HTF Resistance.
 - **In a Short:** It will **block** you from opening a short if you are right on top of an HTF Support.
 
+**Daily Level Authority (v1.3.1)**
+Support and resistance levels from the **daily timeframe** are always respected by the entry gate — even when they don't overlap with levels from other timeframes. A 1D support with 13 touches and high significance is a structural level that shouldn't be ignored just because the 5m and 1h pivots didn't land in the same zone. Before v1.3.1, these single-timeframe daily levels were invisible to the entry engine despite being displayed on the chart. Now they carry full gating authority alongside confluent zones.
+
 **S/R Zone Exhaustion (The DCA Shield)**
 When price oscillates around the same support/resistance zone, the orderflow signal can fire multiple re-entries (DCA) at essentially the same price. You end up stacking leverage without any real progression.
 
@@ -81,7 +84,7 @@ When price oscillates around the same support/resistance zone, the orderflow sig
 
 ## 🔹 4. Smart S/R Bias (Direction Gate)
 
-Standard S/R Confluence only gates *whether* to enter near a zone. **Smart S/R Bias** goes one step further — it gates *which direction* you can enter based on where price is relative to the zone.
+Standard S/R Confluence only gates *whether* to enter near a zone. **Enable Smart S/R Bias** goes one step further — it gates *which direction* you can enter based on where price is relative to nearby zones.
 
 **How it works**
 
@@ -92,13 +95,39 @@ Standard S/R Confluence only gates *whether* to enter near a zone. **Smart S/R B
 | Below a resistance zone | Resistance | **SHORT only** | LONG entries blocked |
 | Above a resistance zone (confirmed break) | Resistance → Support | **LONG only** | SHORT entries blocked |
 
+**Weighted Multi-Level Analysis (v1.3.1)**
+
+Previous versions only looked at the single nearest S/R level. Starting in v1.3.1, Smart S/R Bias evaluates **all levels within proximity** and each one casts a weighted vote. The final bias is the consensus of all nearby zones, not just the closest one.
+
+Previous versions only looked at the single nearest S/R level. Starting in v1.3.1, Smart S/R Bias evaluates **all levels within proximity** and picks the strongest consensus. Daily and confluent zones naturally dominate over minor period levels — the system weighs each zone by its structural importance, not just how close it is.
+
+This means a daily support with high significance sitting slightly further away will override a minor period-level resistance that happens to be closer. The system also detects **contested zones** where long and short votes are roughly equal, and blocks entries in both directions until the picture clears.
+
 **Break Confirmation**
-A price crossing a zone is **not enough** to flip bias. The bot waits until **N candles have fully closed** on the other side of the zone before considering the break confirmed. Until then, entries in the breakout direction are blocked (ambiguous zone).
+A price crossing a zone is **not enough** to flip bias. The bot waits until **Break Confirmation Candles** have fully closed on the other side of the zone before considering the break confirmed. Until then, entries in the breakout direction are blocked (ambiguous zone).
 
 This prevents trading false breakouts where price spikes through a level and immediately reverses.
 
 **Rules applied to new entries only.** Rebuys and DCA into an existing position are never affected by Smart S/R Bias.
 **Requires S/R Confluence enabled** — Smart S/R Bias reads from the same multi-timeframe confluence engine.
+
+### 🔄 S/R Direction Exit (v1.3.1)
+
+Smart S/R Bias prevents bad entries — but what about positions that already exist? If the market structure shifts after you enter, the strategy needs a way to recognize it's on the wrong side and get out early rather than waiting for a full stop loss.
+
+**S/R Direction Exit** is a safety net for exactly this scenario. When enabled, it monitors open positions against the live S/R bias and closes them early if three conditions align:
+
+1. **Wrong side detected** — the weighted S/R bias says LONG but you're in a SHORT (or vice versa). This happens when price bounces off a strong support/resistance that wasn't there when you entered, or when the landscape shifts after your entry.
+
+2. **Imbalance confirms the reversal** — the live orderflow imbalance has flipped in the direction of the S/R bias. This prevents exiting on a temporary wick that touches a level but doesn't generate real buying/selling pressure.
+
+3. **Position is small** — only fires for positions up to **Direction Exit Max Position (×)** times a single trade's margin. The idea is: if the strategy just entered (1–2 trades in), we detect the mistake quickly and cut it. Larger positions with multiple re-entries are managed by the normal exit engine.
+
+The exit allows a configurable loss defined by **Direction Exit Max Loss (%)**. The position is small (capped by the max multiplier), so the absolute loss is bounded. Default is 2% ROE — enough to escape most wrong-side entries within the first few candles of the reversal.
+
+After triggering, a cooldown of 3 candles prevents re-triggering on the same move.
+
+**On exchanges using limit orders** (like dYdX v4 with the Limit Orders setting enabled), the exit respects your order type — it places a limit order with slippage tolerance and tracks the fill through the standard pending-order system, just like any other exit.
 
 ---
 
@@ -1074,12 +1103,15 @@ Below are the key parameters configurable directly from the Gunbot GUI editor, o
 
 | Parameter | Default | Description |
 | --- | --- | --- |
-| **S/R Confluence** | `true` | Enable multi-timeframe Support/Resistance confluence detection. |
-| **S/R Proximity (%)** | `1` | How close price must be to an S/R level to consider entry valid. Range: 0.1–5%. |
+| **S/R Confluence** | `true` | Enable multi-timeframe Support/Resistance confluence detection. Daily levels are always included even without multi-TF overlap. |
+| **S/R Proximity (%)** | `1` | How close price must be to an S/R level to consider entry valid. Daily and confluent levels get 1.5× extended proximity. Range: 0.1–5%. |
 | **S/R Confluence Zone (%)** | `1` | Max gap between timeframe pivots to merge into one zone. Range: 0.1–5%. |
-| **Enable Smart S/R Bias** | `true` | Restricts new entries based on proximity to S/R zones. Near support → only LONG. Near resistance → only SHORT. Requires S/R Confluence enabled. |
+| **Enable Smart S/R Bias** | `true` | Restricts new entries based on weighted analysis of all nearby S/R zones. Near support → only LONG. Near resistance → only SHORT. Daily levels carry 2× weight. Requires S/R Confluence enabled. |
 | **Break Confirmation Candles** | `3` | Number of candles that must close on the other side of an S/R zone to confirm a breakout or breakdown. Options: 1–10. |
 | **Max Re-Entries per S/R Level** | `2` | Maximum re-entries allowed at the same S/R level before waiting for the next distinct zone. Range: 0–10. |
+| **S/R Direction Exit** | `true` | Early exit when position contradicts S/R bias and imbalance has flipped. Only fires for small positions (≤ max multiplier × margin). Allows a small configurable loss to escape wrong-side entries quickly. |
+| **Direction Exit Max Position (×)** | `2` | Maximum position size (as multiple of a single trade's margin) for S/R Direction Exit to activate. Larger positions are managed by normal exit logic. Range: 1–5. |
+| **Direction Exit Max Loss (%)** | `2` | Maximum ROE loss tolerated when closing a wrong-side position. The position is small (capped by max multiplier), so absolute loss is bounded. Range: 0.5–10%. |
 
 ### Institution Hours (Orderflow)
 
@@ -1255,7 +1287,7 @@ When you enable Orderflow Mode, the Gunbot sidebar replaces classic metrics with
 
 | Tile | Description |
 | --- | --- |
-| **🎯 Wick Magic v1.2.8** | Active branch: `🌊 OrderFlow (SHORT/LONG)` |
+| **🎯 Wick Magic v1.3.1** | Active branch: `🌊 OrderFlow (SHORT/LONG)` |
 | **ROC (annualized)** | Annualized return on capital since the pair started trading |
 | **🌊 Signal** | Current OB direction: `BULLISH` / `BEARISH` / `NEUTRAL` |
 | **⚖️ Imbalance** | Normalized imbalance score `[-1..+1]` |
@@ -1272,6 +1304,7 @@ When you enable Orderflow Mode, the Gunbot sidebar replaces classic metrics with
 | **📈 Entry if rises** | Target price for scale-up. Shows `⏳ IN ZONE` when active |
 | **🏗️ S/R gate** | `ON (±x%)` with proximity — or `OFF` |
 | **🏗️ S/R zone** | DCA count vs max at the active S/R level (e.g. `2/3`) |
+| **🔄 S/R DirExit** | `ON` (no position) / `ARMED` (position open, watching for wrong-side exit) / `OFF` (disabled) |
 | **🐋 Absorption** | Institutional absorption detection: `ON` / `OFF` |
 | **💰 Compound** | Compound offset: `+0.41 → 20.41 USD` |
 | **📊 True Cost** | True Cost Basis after below-entry partials: `$2,250.00 (+3.42%)`. Shows TCB value and drift vs exchange entry. Only visible when Allow Partial Close Below Entry is enabled. |
