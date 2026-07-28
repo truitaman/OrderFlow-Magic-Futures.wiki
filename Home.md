@@ -1414,7 +1414,7 @@ Both checks are disabled by default. I'd recommend leaving them off unless you'r
 
 A complete, ready-to-run `config.js` for a Hyperliquid multi-instance hedge — both connections, both pairs, all strategy settings — is available as a starting template.
 
-> **[Download safeconfig-hedge-hyperliquid.js →](https://github.com/user-attachments/assets/f81b4013-a495-4bac-ba69-336ee46872cd)**
+> **[Download safeconfig-hedge-hyperliquid.js](https://github.com/user-attachments/assets/f81b4013-a495-4bac-ba69-336ee46872cd)**
 
 **How to use it:**
 
@@ -1429,12 +1429,14 @@ A complete, ready-to-run `config.js` for a Hyperliquid multi-instance hedge — 
 | Field | What goes here |
 |---|---|
 | `key` | Your Hyperliquid API key |
+| `masterkey` | Your Hyperliquid API key |
 | `secret` | Your Hyperliquid API secret |
+| `mastersecret` | Your Hyperliquid API secret |
 | `walletAddress` | Your trading wallet address |
 | `ethWallet` | Your origin wallet (ETH address) |
 | `vaultAddress` | Only if trading through a vault — leave empty otherwise |
 
-> ⚠️ **Note on the remaining fields:** `masterkey`, `mastersecret`, `passphrase`, `master_passphrase`, `clientId`, `privKey`, and `starkPrivateKey` are part of Gunbot's shared exchange schema across all supported exchanges — not every field is necessarily read by the Hyperliquid adapter. Change gunthy_wallet to your licensed wallet too.
+> ⚠️ **Note on the remaining fields:** `passphrase`, `master_passphrase`, `clientId`, `privKey`, and `starkPrivateKey` are part of Gunbot's shared exchange schema across all supported exchanges — not every field is necessarily read by the Hyperliquid adapter. Change gunthy_wallet to your licensed wallet too.
 
 Everything outside the `exchanges` block — the `pairs`, `strategies`, `bot`, `GUI`, and `ws` sections — is a working example and does not need to be touched to get started. Adjust `CAPITAL`, `CAPITAL_SHORT`, `TRADING_LIMIT`, `TRADING_LIMIT_SHORT`, and `LEVERAGE` to match your own account size before running it live.
 
