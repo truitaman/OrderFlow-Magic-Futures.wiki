@@ -17,7 +17,7 @@
 
 **🎯 Smarter entries**
 * **[ATR Strength Classifier](#-atr-strength-classifier), [ROC Momentum Filter](#-roc-momentum-filter) and [Chop Guard](#-chop-guard)** — three new market-regime filters that keep the strategy out of dead, fading or sideways conditions.
-* **[Confluence trend engine](#-15-institutional-trend-mode)** — a fifth Institutional Trend method that scores bulls against bears using several confirmations and grades the result A+ to C.
+* **[Confluence trend engine](#-15-institutional-trend-mode)** — a fifth Institutional Trend method that only commits to a direction when enough independent confirmations agree, and holds its direction when they do not.
 * **Self-correcting GA calibration** — the Genetic Algorithm now also recalibrates early when the market runs strongly one-directional, instead of waiting for the next scheduled run.
 * **S/R improvements** — optional 4h-only levels, and S/R Direction Exit with its own timeframe filter and a loss mode measured either on price or on margin.
 * **Weekend Mode `weekends-only`** for Institution Hours.
@@ -32,7 +32,7 @@
 **🌐 Exchanges & presets**
 * **AsterDex Futures** — full support with live funding, Open Interest and tape.
 * **BYDFi Futures** — available in the editor with position, margin and liquidation telemetry.
-* **`hl_autopair` preset** — tuned for running several Hyperliquid pairs at once with AutoConfig rotation (soon).
+* **`hl_autopair` preset** — tuned for running several Hyperliquid pairs at once with AutoConfig rotation.
 * Presets now preserve many more of your personal risk settings when you switch.
 
 ---
@@ -409,7 +409,7 @@ The ROC (Rate of Change) Momentum Filter measures how much price moved candle af
 * Tiny wiggles are ignored. The strongest reading in the window must reach the minimum magnitude before the check activates.
 
 **Auto-Override on Confluence Trend**
-When **Institutional Trend Engine** is set to `confluence`, you can enable *Auto-Override on Confluence Trend*. If the Confluence score already backs your entry direction (it meets **Confluence Min Score** and beats the opposite side), a single-candle momentum wobble is treated as noise and the veto is skipped. Use this if the filter keeps vetoing entries during confirmed trending moves.
+When **Institutional Trend Engine** is set to `confluence`, you can enable *Auto-Override on Confluence Trend*. If the Confluence engine already clearly supports your entry direction, a single-candle momentum wobble is treated as noise and the veto is skipped. Use this if the filter keeps vetoing entries during confirmed trending moves.
 
 **Parameters**
 
@@ -1152,7 +1152,7 @@ On AsterDex, Open Interest is refreshed every 60 seconds, so the tiles move in s
 **The Problem with Fixed Direction in AUTO Mode**
 When Position Direction is set to `auto`, the bot decides each tick whether to go Long or Short based on a trend indicator. The default method uses SuperTrend on the main period — which works well on trending markets but can produce noisy directional flips on choppy pairs or when the period TF is too fast.
 
-**Institutional Trend Mode** replaces the default auto-direction logic with a choice of four well-established macro bias methods, each configurable on any timeframe.
+**Institutional Trend Mode** replaces the default auto-direction logic with a choice of five well-established macro bias methods, each configurable on any timeframe.
 
 **Architecture: Direction vs Entry**
 Institutional Trend Mode is a **direction selector only**. It answers one question: *should we be Long or Short right now?* It does not gate entries. Once the direction is set, the full OrderFlow signal pipeline (imbalance, S/R confluence, trap detection, absorption) still runs as normal and validates whether to actually fire an order.
@@ -1197,22 +1197,11 @@ When both EMAs disagree you will see `CONFLICT` displayed in amber in the sideba
 **`emadual` is best paired with `Institutional Trend Timeframe: long`** set to your 4h candle period (e.g., `PERIOD_LONG: 240`). This gives you EMA33 daily as the macro lens and EMA200 4h as the structural confirmation — the classic combination used in professional trading environments.
 
 **`confluence`** *(new)*
-A multi-confirmation scoring engine. Instead of trusting a single indicator, it asks several independent questions about the higher-timeframe chart and keeps two running scores: a **Bull Score** and a **Bear Score**. The confirmations cover trend structure (a fast, slow and macro EMA ribbon), momentum (RSI and MACD), trend strength (ADX with directional movement), volume, the higher-timeframe SuperTrend bias and, optionally, a volume-weighted moving average.
+Instead of relying on a single indicator to decide direction, `confluence` weighs several independent confirmations at once and only commits to LONG or SHORT when enough of them agree.
 
-* **Bull Score meets Confluence Min Score and beats the Bear Score** → **LONG**.
-* **Bear Score meets Confluence Min Score and beats the Bull Score** → **SHORT**.
-* **Neither side qualifies (or it is a tie)** → the bot **keeps its previous direction**. This sticky behavior is what makes Confluence the most robust engine against whipsaws: it does not flip-flop when the picture is unclear. On a cold start it uses SuperTrend until the scores are ready.
+**Why use it:** single-indicator modes can whipsaw when price oscillates around their reference level. Confluence needs broad agreement before it flips, which means fewer false side changes and more stable positioning in choppy markets. Direction is also **sticky**: when the market is in a no-man's-land where neither side has enough support, the bot holds its last committed direction instead of flipping.
 
-The winning score is also translated into a **grade** (`A+`, `A`, `B` or `C`) so you can see at a glance how convincing the current trend is.
-
-| Parameter | Default | Description |
-| --- | --- | --- |
-| **Confluence Min Score** | `5` | Minimum score (scale 2–9) needed to commit to a direction. Higher = more selective, fewer side changes. |
-| **Confluence: HTF Weight** | `1.5` | How much the higher-timeframe trend counts in the overall score. |
-| **Confluence: Fast EMA** | `9` | Fast EMA period of the ribbon. |
-| **Confluence: Slow EMA** | `21` | Slow EMA period of the ribbon. |
-| **Confluence: Trend EMA** | `55` | Macro trend EMA period. |
-| **Confluence: Use VWMA** | `true` | Include a volume-weighted moving average in the score. |
+**New sidebar tiles when `confluence` is active:** Bull Score, Bear Score, Grade (A+ to C) and HTF Bias, so you can always see what the engine is thinking.
 
 ```text
 🏛️ Inst. Trend    LONG
@@ -1222,7 +1211,18 @@ The winning score is also translated into a **grade** (`A+`, `A`, `B` or `C`) so
 🏛️ HTF Bias       BULL
 ```
 
-Combine Confluence with the **ROC Momentum Filter**'s *Auto-Override on Confluence Trend* option (see Section 9) to keep entries flowing during confirmed trending moves.
+⚙️ All parameters have sensible defaults. Advanced users can tune the minimum confidence and the moving-average periods in the Trend & Direction section.
+
+| Parameter | Default | Description |
+| --- | --- | --- |
+| **Confluence Min Score** | `5` | Minimum confidence required to commit to a direction. Higher = fewer direction flips, more selective. Range: 2–9. |
+| **Confluence: Use VWMA** | `true` | Enables an additional volume-weighted component. |
+| **Confluence: HTF Weight** | `1.5` | How much the higher-timeframe bias dominates. Higher = the higher timeframe has more say. |
+| **Confluence: Fast EMA** | `9` | Fast EMA period. |
+| **Confluence: Slow EMA** | `21` | Slow EMA period. |
+| **Confluence: Trend EMA** | `55` | Macro EMA period. |
+
+Pair Confluence with the **ROC Momentum Filter**'s *Auto-Override on Confluence Trend* option (see Section 9) to keep entries flowing during confirmed trending moves.
 
 **Timeframe Selection (Institutional Trend Timeframe)**
 
@@ -1541,7 +1541,7 @@ Same 15-minute entry candle as Institutional, but with **1-hour trend context**.
 
 ### Hyperliquid Profile
 
-### `hl_autopair` soon
+### `hl_autopair`
 
 Built for Hyperliquid traders who run **several pairs at once** with Gunbot AutoConfig rotation. It starts from the Scalp profile (5-minute entries with 4-hour trend context) and adds stricter margin discipline, so that five simultaneous pairs cannot overextend your account:
 
@@ -1669,19 +1669,19 @@ Below are the key parameters configurable directly from the Gunbot GUI editor, o
 | Parameter | Default | Description |
 | --- | --- | --- |
 | **⭐ Enable Institutional Trend** | `true` | Replaces the default AUTO direction logic with a configurable macro trend method. Only applies when Position Direction is `auto`. Does not gate entries — direction only. |
-| **Institutional Trend Engine** | `supertrend` | Macro bias method: `sma200` (price vs SMA200), `smacross` (SMA100 vs SMA200 cross), `supertrend` (SuperTrend direction), `emadual` (EMA33 daily + EMA200 long TF, conflict uses SuperTrend tiebreaker), `confluence` (multi-indicator bull/bear score, sticky direction). |
+| **Institutional Trend Engine** | `supertrend` | Macro bias method: `sma200` (price vs SMA200), `smacross` (SMA100 vs SMA200 cross), `supertrend` (SuperTrend direction), `emadual` (EMA33 daily + EMA200 long TF, conflict uses SuperTrend tiebreaker), `confluence` (multi-confirmation engine, sticky direction). |
 | **Institutional Trend Timeframe** | `long` | Timeframe for the Institutional Trend indicator: `period` (main TF), `long` (HTF), `daily`. |
 | **Enable Trend Shield (Entry Gate)** | `false` | Block entries when trend signals are against your position direction. Independent of Institutional Trend — this is an entry gate, not a direction selector. |
 | **Trend Shield Engine** | `supertrend` | Engine for Trend Shield: `supertrend`, `sma200`, `confirm`. |
 | **SuperTrend Period** | `10` | ATR period used by SuperTrend. |
 | **SuperTrend Multiplier** | `3` | ATR multiplier used by SuperTrend. |
 | **Trend Debug Logs** | `false` | Enable verbose trend diagnostics in console. |
-| **Confluence Min Score** | `5` | Confluence engine only. Minimum score (2–9) needed to commit to a direction. Higher = more selective, fewer side changes. |
-| **Confluence: Use VWMA** | `true` | Include a volume-weighted moving average in the score. |
-| **Confluence: HTF Weight** | `1.5` | How much the higher-timeframe trend counts in the score. |
-| **Confluence: Fast EMA** | `9` | Fast EMA period of the ribbon. |
-| **Confluence: Slow EMA** | `21` | Slow EMA period of the ribbon. |
-| **Confluence: Trend EMA** | `55` | Macro trend EMA period. |
+| **Confluence Min Score** | `5` | Confluence engine only. Minimum confidence required to commit to a direction. Higher = fewer direction flips. Range: 2–9. |
+| **Confluence: Use VWMA** | `true` | Enables an additional volume-weighted component. |
+| **Confluence: HTF Weight** | `1.5` | How much the higher-timeframe bias dominates. |
+| **Confluence: Fast EMA** | `9` | Fast EMA period. |
+| **Confluence: Slow EMA** | `21` | Slow EMA period. |
+| **Confluence: Trend EMA** | `55` | Macro EMA period. |
 
 ### Futures Safety
 
@@ -2071,7 +2071,7 @@ When you enable Orderflow Mode, the Gunbot sidebar replaces classic metrics with
 | Tile | Description |
 | --- | --- |
 | **🏛️ Inst. Trend** | Current Institutional Trend bias: `LONG` / `SHORT` / `CONFLICT` (emadual) / `NEUTRAL` (confluence) / `WARMING`, with the indicator values behind it |
-| **🏛️ Bull Score / Bear Score / Grade / HTF Bias** | Confluence engine only: both scores, the grade `A+` / `A` / `B` / `C`, and the higher-timeframe bias |
+| **🏛️ Bull Score / Bear Score / Grade / HTF Bias** | Confluence engine only: the two scores, the grade and the higher-timeframe bias |
 | **Trend Shield** | State of the Trend Shield entry gate, when enabled |
 | **CMC FGI Index** | Live CMC Fear & Greed Index with sentiment band |
 | **FGI Buy Gate / FGI DCA Gate** | `ALLOW` / `BLOCK`: whether FGI permits new entries / DCA |
