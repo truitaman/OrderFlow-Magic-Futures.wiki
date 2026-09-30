@@ -31,7 +31,7 @@
 
 **🌐 Exchanges & presets**
 * **AsterDex Futures** — full support with live funding, Open Interest and tape.
-* **BYDFi Futures** — available in the editor with position, margin and liquidation telemetry.
+* **BYDFi Futures** — available with position, margin and liquidation telemetry.
 * **`hl_autopair` preset** — tuned for running several Hyperliquid pairs at once with AutoConfig rotation.
 * Presets now preserve many more of your personal risk settings when you switch.
 
