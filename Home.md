@@ -548,6 +548,9 @@ Enable Kill Position (uPnL Stop): true
 Kill Position Loss (USD):         100      ← close if uPnL <= -$100 (USD mode)
 ```
 
+* **Kill Position Loss must fit your position size.** The stop is placed where your unrealized loss reaches this amount, so its distance from your average entry is *Loss ÷ position size*. If the loss is close to or larger than your margin (position value ÷ leverage), liquidation comes first and the stop never acts. In ATR mode this USD value is the minimum, so a large value also overrides the ATR distance. Rule of thumb: $100 position at 5x → margin $20 → use a loss of about **$8–15**, not $100.
+
+
 **Mode 2: Trailing Stop (Enable Trailing Stop)**
 The trailing mode adds a **profit-protection layer** on top of the hard stop. The bot continuously tracks the **peak unrealized PnL** reached during the life of the position. If the current uPnL drops more than your Trail Distance below that peak, the kill fires. In ATR mode, the trail distance is calculated from **KP ATR Trail Distance Multiplier**.
 
@@ -718,6 +721,7 @@ It is a **safety net behind your software stop, not a replacement for it.** Whil
 
 * **Hyperliquid only.** Other exchanges are not supported by the Safety Net yet.
 * **Enable Kill Position (uPnL Stop)** must be ON with a loss value configured. Without it there is no level to calculate and nothing is placed.
+* The native stop uses the same distance as Kill Position, plus a small buffer. If **Kill Position Loss** is too large for the position, the long stop would land at or below zero and can't be placed; the sidebar then shows `SL n/a (Kill loss > position)`. See the Kill Position Loss tip above.
 * **Live trading only.** Native triggers are never armed in paper or test modes.
 * Hyperliquid enforces a **$10 minimum order value**. A trigger below that is not sent.
 * A trigger that would already be triggered at the current price is never sent.
@@ -744,11 +748,12 @@ You are long 0.5 ETH from an average entry of $2,500. The software stop sits whe
 ### Safety Net Sidebar
 
 ```text
-🛟 Native SL/TP    SL 2260.0000 (9.60%) / TP off       ← stop resting on the exchange
-🛟 Native SL/TP    SL 2260.0000 (9.60%) / TP 2530.0000 (1.20%)
-🛟 Native SL/TP    no position                          ← nothing to protect
-🛟 Native SL/TP    KILL_POSITION_OFF                    ← Kill Position must be enabled
-🛟 Native SL/TP    OFF                                  ← Safety Net disabled
+🛟 Native SL/TP    SL 2260.0000 (9.60%) / TP off                  ← stop resting on the exchange
+🛟 Native SL/TP    SL 2260.0000 (9.60%) / TP 2530.0000 (1.20%)    ← stop and take profit resting
+🛟 Native SL/TP    SL n/a (Kill loss > position) / TP off         ← Kill Position Loss too large for this position, lower it
+🛟 Native SL/TP    no position                                    ← nothing to protect
+🛟 Native SL/TP    KILL_POSITION_OFF                              ← Kill Position must be enabled
+🛟 Native SL/TP    OFF                                            ← Safety Net disabled
 ```
 
 The percentage is the distance from the current price to the trigger. The tile turns red when price is very close to the native stop.
