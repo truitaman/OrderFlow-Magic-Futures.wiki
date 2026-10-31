@@ -2442,7 +2442,7 @@ The bot is managing an open SHORT position, automatically scaling its base size 
 
 > 🛒 **[Purchase Wick Magic Here](https://www.gunbot.com/devcommunity/wickmagic-futures)**
 
-🛠 *To run this strategy on Hyperliquid/dYdX, you need a valid Gunbot Defi license.*
+🛠 *To run this strategy on Hyperliquid/dYdX, you need a valid Gunbot Defi/Unlimited license.*
 
 * Upgrade to Defi from Standard License – $160 → [Purchase here](https://checkout.gunbot.com/crazymop/promoStandardToDefi)
 * Upgrade to Defi from Pro License – $70 → [Purchase here](https://checkout.gunbot.com/crazymop/promoProToDefi)
