@@ -5,35 +5,72 @@
 
 ---
 
-## 🆕 What's New in v1.5.4
+## 🆕 What's New in v1.5.16
 
-*This documentation was refreshed in September 2026. The previous revision covered v1.3.1. Everything below is included in v1.5.4.*
+*This documentation was refreshed in October 2026 for v1.5.16. The previous revision covered v1.5.4. The v1.5.4 highlights are kept below the new list.*
 
 **🛡️ Protection**
-* **[Exchange Safety Net](#-12-exchange-safety-net-hyperliquid)** — real stop-loss and take-profit trigger orders resting on Hyperliquid, so your protection survives a bot crash, a server reboot or an internet outage.
-* **[Open Interest Guard](#-14-open-interest-guard)** — blocks new entries and DCA when the coin's market-wide Open Interest is dangerously high or moving too fast.
+* **[Kill Position DCA Guard](#-kill-position-dca-guard)** — no more adverse DCA right before the Kill Stop. If an add would leave too little room before your stop, it is skipped.
+* **Kill Position trailing is now reliable on long-running positions** — the trailing kill only arms once the open profit really reaches the activation level, then stays armed until the position closes. It can no longer arm late and close a trade at a loss.
+* **Exchange Safety Net: the native Take Profit now works on its own.** Only the native stop needs Kill Position. With Kill Position off the sidebar shows `SL off`.
+* **Circuit Breaker** now counts every real close, including Liquidation Guard closes, and resets at UTC midnight before any emergency exit runs.
+* **Restart and desync safety** — no DCA, rebuy or Scale-In on the candle right after a restart, no new entry on top of a filled order Gunbot cannot see yet, and no entries while candles are frozen.
+
+**🎯 Smarter entries & exits**
+* **[S/R Proximity Gate](#-3-support--resistance-confluence-futures-adapted)** — choose whether a fresh entry must be near an S/R level, or let entries happen anywhere while Smart S/R Bias and the Direction Exit stay active.
+* **Higher-timeframe break confirmation** — Smart S/R Bias now confirms the break of a 4h or daily level with candles of that same timeframe, so a few 5-minute closes can no longer flip a major level.
+* **[S/R Direction Exit upgrades](#-sr-direction-exit-v131)** — Min Hold (default 10 candles), Imbalance Mode, Strict Timeframe, optional Confluence Confirmation, safer handling of levels that act as both support and resistance, and a Max Position range up to 10×.
+* **Direction Exit Re-Entry Lock** *(experimental)* — after a Direction Exit the same side is not reopened until price reclaims the broken level.
+* **[Confluence Entry Gate](#-confluence-entry-gate-experimental)** *(experimental)* — fresh entries only open when the Confluence Score backs their side.
+* **Partial closes are more precise** — the minimum close profit is checked at the real exit price, partials also work between the exchange entry and the True Cost, and a partial with a small Trade Size now sells the smallest valid amount instead of getting stuck under the exchange minimum.
+
+**📈 Position management**
+* **[True Cost Basis everywhere](#true-cost-basis-tcb)** — when below-entry partials are on, Target Exit, trailing, re-entries and the DCA ladder all follow the True Cost of the position. New `🧾 True Cost` and `💵 True uPnL` tiles and a TCB line on the chart.
+* **[DCA Trading Limit Multiplier](#-dca-trading-limit-multiplier-experimental)** *(experimental)* — make each DCA buy bigger the deeper the ladder goes, manually or by ATR distance, with a hard cap.
+* **[Win Streak Trading Limit](#-win-streak-trading-limit-experimental)** *(experimental)* — the next entry grows after every winning cycle and returns to the base size after a DCA or a losing close.
+* **Scale-In: Allow While Underwater** — optionally allow Scale-In adds on a favorable bounce even when the position is still net negative.
+* **Compound Profits rebuilt** — the offset lives in the pair state (no more config writes that restarted Gunbot), shorts are counted correctly, and switching Compound off resets it.
+* **Min Notional** is now also the minimum for closes and partials, and the dust threshold. A full close is never blocked by the exchange minimum.
+
+**🌐 Exchanges, editor & chart**
+* **Futures Exchange is detected from the pair** — the strategy uses the pair's real Gunbot exchange, so a wrong editor value can no longer read the position with the wrong adapter.
+* **Binance tape without API key issues** — public trades are read from the public feed when Gunbot's core returns an API-key error.
+* **AsterDex Multi-Assets** and **BTC collateral mode** (Kraken / Binance) capital fixes.
+* **New editor tabs:** ATR Strength, ROC Momentum and Chop Guard are grouped in one **Protections** tab. Alternative.me, CoinMarketCap and Mimix are grouped in one **Fear & Greed** tab.
+* **[Chart lines](#-chart-lines)** — Entry, Target Exit, TCB, Kill Stop and Kill Trail lines on the price scale, plus S/R labels on the left edge.
+
+<details>
+<summary><b>Previously in v1.5.4</b></summary>
+
+<br>
+
+**🛡️ Protection**
+* **Exchange Safety Net** — real stop-loss and take-profit trigger orders resting on Hyperliquid, so your protection survives a bot crash, a server reboot or an internet outage.
+* **Open Interest Guard** — blocks new entries and DCA when the coin's market-wide Open Interest is dangerously high or moving too fast.
 * **Kill Position Trail Activation** — the trailing kill only arms after a profit threshold, and it never closes a position at a loss. Works in USD and ATR mode.
 * **Circuit Breaker** now short-circuits before any entry logic runs, so a blocked day is blocked everywhere.
 
 **🎯 Smarter entries**
-* **[ATR Strength Classifier](#-atr-strength-classifier), [ROC Momentum Filter](#-roc-momentum-filter) and [Chop Guard](#-chop-guard)** — three new market-regime filters that keep the strategy out of dead, fading or sideways conditions.
-* **[Confluence trend engine](#-15-institutional-trend-mode)** — a fifth Institutional Trend method that only commits to a direction when enough independent confirmations agree, and holds its direction when they do not.
-* **Self-correcting GA calibration** — the Genetic Algorithm now also recalibrates early when the market runs strongly one-directional, instead of waiting for the next scheduled run.
+* **ATR Strength Classifier, ROC Momentum Filter and Chop Guard** — three market-regime filters that keep the strategy out of dead, fading or sideways conditions.
+* **Confluence trend engine** — a fifth Institutional Trend method that only commits to a direction when enough independent confirmations agree, and holds its direction when they do not.
+* **Self-correcting GA calibration** — the Genetic Algorithm also recalibrates early when the market runs strongly one-directional.
 * **S/R improvements** — optional 4h-only levels, and S/R Direction Exit with its own timeframe filter and a loss mode measured either on price or on margin.
 * **Weekend Mode `weekends-only`** for Institution Hours.
-* **🚦 Entry Gate tile** — the sidebar now tells you exactly which gate blocked a fresh entry.
+* **🚦 Entry Gate tile** — the sidebar tells you exactly which gate blocked a fresh entry.
 
 **📈 Position management**
-* **[Scale-In](#-scale-in-pyramiding-into-winners)** — a redesigned way to add to a winning position, with a separate cap for Long and Short.
-* **DCA ladder resumes after a bounce** — a re-entry that lands worse than the previous one no longer freezes the ladder, as long as price is still on the losing side of your average entry.
-* **Trailing Exit Min Profit (%)** — set the minimum move from entry that a trailing exit needs before it may fire.
+* **Scale-In** — a redesigned way to add to a winning position, with a separate cap for Long and Short.
+* **DCA ladder resumes after a bounce** — as long as price is still on the losing side of your average entry.
+* **Trailing Exit Min Profit (%)** — the minimum move from entry that a trailing exit needs before it may fire.
 * **Min Notional (USD)** — blocks orders that are too small for the exchange instead of sending a doomed request.
 
 **🌐 Exchanges & presets**
 * **AsterDex Futures** — full support with live funding, Open Interest and tape.
 * **BYDFi Futures** — available with position, margin and liquidation telemetry.
 * **`hl_autopair` preset** — tuned for running several Hyperliquid pairs at once with AutoConfig rotation.
-* Presets now preserve many more of your personal risk settings when you switch.
+* Presets preserve many more of your personal risk settings when you switch.
+
+</details>
 
 ---
 
@@ -61,6 +98,8 @@ The order book shows *pending* orders. The PTH shows orders that have *already e
 
 **Hyperliquid, dYdX v4, Binance Futures, Kraken Futures and AsterDex** all provide live, granular Public Trade History. Wick Magic Futures hooks directly into their WebSockets to read the live tape, cross-checking order book imbalances with real executed volume. If the book looks bullish but the tape shows aggressive sellers, the bot blocks the entry. *(Note: If you ever trade on an exchange without PTH, the GA gracefully falls back to pure order book training and continues to run with high accuracy).*
 
+> **Binance tape note:** if Gunbot's core returns an API-key error when the strategy asks for public trades, Wick Magic now reads the same public tape from Binance's public feed instead, so tape confirmation keeps working.
+
 ### 🔄 True Bidirectional Logic
 
 Because this is Futures, the OrderFlow engine understands direction:
@@ -77,12 +116,13 @@ One of the most powerful parts of the OrderFlow Magic is that it **calibrates it
 
 ### What is a Genetic Algorithm?
 
-Instead of hard-coding "buy when imbalance > 0.35", the algorithm:
-1. Creates a **population of candidate thresholds** (e.g., 60 random buy/sell threshold pairs).
-2. Tests each candidate against a rolling window of recent real candle samples for this specific pair.
-3. **Scores each candidate** — did it correctly predict the next candle direction?
-4. **Selects the best performers**, breeds them, and runs again.
-5. After 220 generations, the best-performing threshold pair becomes the live trading threshold.
+A Genetic Algorithm borrows the idea of natural selection. Instead of hard-coding a fixed rule like "buy when imbalance > 0.35", the strategy:
+1. Proposes many **candidate buy/sell thresholds**.
+2. Tests them against **this pair's own recent market history**.
+3. Keeps the candidates that would have traded best and **evolves** new ones from them.
+4. Repeats until a clear winner emerges, which becomes the live trading threshold.
+
+The GA trains on the same signal the live entry gate reads, so what it learns is what the bot actually trades on.
 
 This means on `ETH-USD` the GA might settle on `buyTh: 0.52` while on `BTC-USD` it settles on `buyTh: 0.38`. No manual tuning needed. It recalibrates every 4 hours, immediately if ATR volatility shifts, and **early whenever the market has been running strongly in one direction**, so the thresholds never go stale in the middle of a sustained pump or dump.
 
@@ -110,6 +150,9 @@ Support and resistance levels from the **daily timeframe** are always respected 
 **4h-Only Levels (optional)**
 When price moves into a brand-new range, daily pivots may not have formed yet, and the entry gate would have nothing to work with. **Allow 4h-Only S/R Levels** (on by default) lets the gate also accept standalone levels from the long timeframe when no daily or confluent level is near price.
 
+**S/R Proximity Gate (Entries)**
+By default a **fresh entry** is only allowed when price is inside, or within **S/R Proximity (%)** of, a qualifying level (confluent, daily, and 4h-only when that option is on). Switch **S/R Proximity Gate (Entries)** off if you want fresh entries to be allowed anywhere. Smart S/R Bias and the S/R Direction Exit keep working, and DCA re-entries still require a nearby level. The sidebar `🏗️ S/R gate` tile shows `PROXIMITY OFF` in that case.
+
 **S/R Zone Exhaustion (The DCA Shield)**
 When price oscillates around the same support/resistance zone, the orderflow signal can fire multiple re-entries (DCA) at essentially the same price. You end up stacking leverage without any real progression.
 
@@ -130,14 +173,16 @@ Standard S/R Confluence only gates *whether* to enter near a zone. **Enable Smar
 | Below a resistance zone | Resistance | **SHORT only** | LONG entries blocked |
 | Above a resistance zone (confirmed break) | Resistance → Support | **LONG only** | SHORT entries blocked |
 
-**Weighted Multi-Level Analysis (v1.3.1)**
+**Multi-Level Analysis (v1.3.1)**
 
-Previous versions only looked at the single nearest S/R level. Starting in v1.3.1, Smart S/R Bias evaluates **all levels within proximity**, and each one casts a weighted vote. The final bias is the consensus of all nearby zones, not just the closest one. Daily and confluent zones naturally dominate over minor period levels — the system weighs each zone by its structural importance, not just how close it is.
+Previous versions only looked at the single nearest S/R level. Starting in v1.3.1, Smart S/R Bias looks at **all levels within proximity** and builds a consensus from them, instead of trusting only the closest one. Major structural zones carry more authority than minor intraday levels.
 
-This means a daily support with high significance sitting slightly further away will override a minor period-level resistance that happens to be closer. The system also detects **contested zones** where long and short votes are roughly equal, and blocks entries in both directions until the picture clears.
+This means a strong daily support sitting slightly further away can override a minor short-term resistance that happens to be closer. When nearby zones clearly disagree, the zone is treated as **contested** and entries are blocked in both directions until the picture clears.
 
 **Break Confirmation**
 A price crossing a zone is **not enough** to flip bias. The bot waits until **Break Confirmation Candles** have fully closed on the other side of the zone before considering the break confirmed. Until then, entries in the breakout direction are blocked (ambiguous zone).
+
+**Each level confirms on its own timeframe (v1.5.16).** A break of a 4h level is confirmed with 4h candles, a break of a daily level with daily candles. Before, a few 5-minute closes under a 4h support could turn it into resistance and allow a short right on the floor. If the candles for that timeframe are not available yet, the break simply counts as not confirmed.
 
 This prevents trading false breakouts where price spikes through a level and immediately reverses.
 
@@ -150,11 +195,11 @@ Smart S/R Bias prevents bad entries — but what about positions that already ex
 
 **S/R Direction Exit** is a safety net for exactly this scenario. It is **off by default**. When enabled, it monitors open positions against the live S/R bias and closes them early if three conditions align:
 
-1. **Wrong side detected** — the weighted S/R bias says LONG but you're in a SHORT (or vice versa). This happens when price bounces off a strong support/resistance that wasn't there when you entered, or when the landscape shifts after your entry.
+1. **Wrong side detected** — the S/R bias says LONG but you're in a SHORT (or vice versa). This happens when price bounces off a strong support/resistance that wasn't there when you entered, or when the landscape shifts after your entry.
 
 2. **Imbalance confirms the reversal** — the live orderflow imbalance has flipped in the direction of the S/R bias. This prevents exiting on a temporary wick that touches a level but doesn't generate real buying/selling pressure.
 
-3. **Position is small** — only fires for positions up to **Direction Exit Max Position (×)** times a single trade's margin. The idea is: if the strategy just entered (1–2 trades in), we detect the mistake quickly and cut it. Larger positions with multiple re-entries are managed by the normal exit engine.
+3. **Position is small** — only fires for positions up to **Direction Exit Max Position (×)** times a single trade's margin (range 1–10). The idea is: if the strategy just entered (1–2 trades in), we detect the mistake quickly and cut it. Larger positions with multiple re-entries are managed by the normal exit engine. If you want it to stay active after several DCAs, set it to 1 + the number of DCAs you allow, plus 1 of headroom (e.g. 6 DCAs → 8).
 
 The exit allows a configurable loss defined by **Direction Exit Max Loss (%)**. The position is small (capped by the max multiplier), so the absolute loss is bounded. The default of 2 is enough to escape most wrong-side entries within the first few candles of the reversal.
 
@@ -177,9 +222,35 @@ Choose which S/R levels the exit is allowed to react to:
 | `long` | Only higher-timeframe levels |
 | `daily` | Only daily levels. The most conservative choice: it ignores intraday noise entirely. |
 
+**Direction Exit Strict Timeframe** (on by default) — with Timeframe `long` or `daily`, levels that were merged with a short-term level are ignored, so the exit really only reacts to the higher timeframe you picked.
+
 The sidebar tile shows the timeframe in use, for example `ARMED · 1D`. If the exit is enabled but S/R Confluence is off, the bot logs why it cannot run.
 
+**Direction Exit Min Hold (candles)**
+A minimum time in position, in candles of the main period, before the Direction Exit may close. Default **10** (range 0–20, `0` = off). This stops the exit from cutting a fresh entry on the first wobble around a level.
+
+**Direction Exit Imbalance Mode**
+
+| Mode | Meaning |
+|---|---|
+| `threshold` (default) | The order-book imbalance must cross the same calibrated exit threshold the OrderFlow exit uses. |
+| `sign` | Any imbalance against the position counts. Previous behavior, very sensitive. |
+
+**Direction Exit Confluence Confirmation** (off by default)
+Adds one more confirmation before closing: the Confluence Score must also agree that the trend has turned against the position (it uses **Confluence Min Score**). Works with any Institutional Trend engine, not only `confluence`.
+
+**Levels that are both support and resistance**
+A level that acts as both support and resistance only counts toward an exit once the closes of the exit timeframe confirm on which side price really is. Until then it stays neutral. Entries are unchanged.
+
 After triggering, a cooldown of 3 candles prevents re-triggering on the same move.
+
+### 🔒 Direction Exit Re-Entry Lock (Experimental)
+
+After a Direction Exit the move often keeps going, and a normal entry signal can reopen the same side a few candles later, only to be cut again. **Direction Exit Re-Entry Lock** (in the *Experimental & Logging* tab, off by default) prevents that loop:
+
+* After a Direction Exit, the bot **does not reopen the same side** until price closes back beyond the broken S/R level, or 24 hours pass.
+* The opposite side is not affected.
+* Requires **S/R Direction Exit** to be enabled.
 
 **On exchanges using limit orders** (like dYdX v4 with the Limit Orders setting enabled), the exit respects your order type — it places a limit order with slippage tolerance and tracks the fill through the standard pending-order system, just like any other exit.
 
@@ -287,6 +358,7 @@ OrderFlow reads pressure in the book. But pressure means different things in dif
 * The two **threshold-based** filters (Vol Gate and ATR Strength) **stack** with each other and with the Institution Hours scout multiplier. If several are active at once, all multipliers apply.
 * The two **blocking** filters (ROC Momentum and Chop Guard) only look at **fresh entries with no open position**. They never touch DCA, partial closes, trailing or any exit.
 * All four are **off by default** and are never overwritten when you switch presets.
+* In the editor, ATR Strength, ROC Momentum and Chop Guard live together in the **Protections** tab. The Volatility Percentile Gate stays in the *Orderflow Mode* tab.
 
 ---
 
@@ -302,9 +374,9 @@ This is **not** the same as the GA recalibration that fires every 4 hours when A
 
 **How It Works**
 
-1. On every new candle, the bot records the current ATR value into a rolling history (FIFO — oldest values are dropped when the window is full).
-2. The current ATR is ranked against that history as a percentile (P0 = lowest ever, P100 = highest ever).
-3. If the current ATR percentile exceeds your configured **Volatility Percentile Gate**, the buy/sell thresholds from the GA are multiplied by the **Vol Gate Threshold Multiplier**.
+1. The bot keeps a rolling history of recent ATR values (**Vol Gate Lookback**).
+2. It shows where today's volatility sits in that history as a percentile (P0 = calmest, P100 = most violent).
+3. If it is above your **Volatility Percentile Gate**, the entry thresholds are multiplied by the **Vol Gate Threshold Multiplier**.
 4. This makes entries harder to trigger — the imbalance needs to be stronger to pass the gate.
 
 The gate stacks with the Institution Hours scout multiplier and the ATR Strength Classifier. If several are active at the same time, all multipliers apply.
@@ -476,7 +548,7 @@ Hover the tile to see how long ago the guard last blocked an entry and how many 
 
 ### 🚦 Entry Gate — Why Isn't It Entering?
 
-Every fresh entry has to pass a series of gates: warmup, session hours, S/R proximity and bias, trap guard, tape confirmation, absorption, volume, momentum and chop. When several protections are active it can be hard to tell which one is holding the bot back.
+Every fresh entry has to pass several gates: GA warmup, session hours, S/R proximity and bias, trap guard, tape confirmation, absorption, volume, momentum, chop and, when enabled, the Confluence Entry Gate. When several protections are active it can be hard to tell which one is holding the bot back.
 
 The **🚦 Entry Gate** tile in the sidebar answers that question. It shows the **first gate that rejected the current tick's entry attempt**:
 
@@ -487,7 +559,9 @@ The **🚦 Entry Gate** tile in the sidebar answers that question. It shows the 
 🚦 Entry Gate    ⚪ N/A (position open)           ← DCA has its own gates, shown in their own tiles
 ```
 
-Possible gate names include `GA WARMUP`, `INST HOURS`, `INST VOLUME`, `SR PROXIMITY`, `SMART SR`, `TRAP GUARD`, `PTH TAPE`, `ABSORPTION`, `ROC ACCEL` and `CHOP GUARD`. Hover the tile for extra detail on the block.
+Possible gate names include `GA WARMUP`, `INST HOURS`, `INST VOLUME`, `SR PROXIMITY`, `SMART SR`, `TRAP GUARD`, `PTH TAPE`, `ABSORPTION`, `ROC ACCEL`, `CHOP GUARD`, `CONFLUENCE GATE`, `CIRCUIT BREAKER` and `UNEXPLAINED FLAT`. Hover the tile for extra detail on the block.
+
+> **`UNEXPLAINED FLAT`** means the position disappeared on the exchange without any of the strategy's own exits closing it (for example a manual close, or an order that filled while Gunbot was down). The bot waits a short cooldown before entering again, so it never stacks a new position on top of something it did not see happen.
 
 > **Support tip:** if a user reports "the bot is not entering", the Entry Gate tile is the first thing to check.
 
@@ -518,6 +592,10 @@ threshold = multiplier × ATR × position_qty
 ```
 
 This means on a volatile pair like USDT-ZEC with a high ATR, the stop is naturally wider than on a stable pair like USDT-BTC. As volatility contracts, the stop tightens automatically. No manual tuning needed per pair.
+
+The ATR used is the one of the pair's own main candle period, and the same value drives the engine, the chart lines, the sidebar and the native stop of the Exchange Safety Net, so all of them always show the same level.
+
+**USD and ATR together.** In ATR mode, **Kill Position Loss (USD)** still acts as a **safety floor**: the hard stop uses whichever is larger, the ATR threshold or this USD value. A quiet, low-volatility stretch can therefore never shrink your stop below the minimum you set.
 
 **Example — USDT-ZEC on Binance Futures (ATR Mode):**
 
@@ -570,6 +648,7 @@ A trailing kill must never turn a brand-new position into an instant loss. That 
 * **Values lower than the trail distance are raised automatically** to it. You will see a one-time log line and a `⚠️` marker on the sidebar tile.
 * **Set it higher than the trail distance** for a profit-only exit. Example: trail distance $3 and activation $5. The trail arms at +$5 and the earliest possible exit is +$2.
 * The trailing level **never goes below $0**. The trailing stop can never close a position at a loss. Loss protection is the job of your hard stop.
+* **v1.5.16:** the trail arms only when the **current** open profit reaches the activation level, and once armed it stays armed until the position closes. On positions that stay open for hours it can no longer arm late, with the trade already in loss, and close it right away.
 
 **Mode 3: Flat USD Take Profit (Kill Position Take Profit (USD))**
 A fixed dollar profit target independent of ROE percentage. If your unrealized PnL reaches +$X, the position closes immediately at market — no trailing, no waiting for an OF signal. In ATR mode, use **KP ATR Take Profit Multiplier** (set to 0 to disable).
@@ -602,6 +681,26 @@ When USD mode is active: `🔪 Kill Position    $-2.10 / -$100 | Trail: peak $12
 When disabled: `🔪 Kill Position    OFF`
 A `⚠️` at the end of the tile means the trail activation was automatically raised to the trail distance.
 
+**Chart:** while a position is open, the chart shows a `🔪 Kill Stop` line (with an `[ATR]` tag in ATR mode) at the price where the hard stop fires, and a `🔪 Trail` line once the trailing kill is armed. See [Chart Lines](#-chart-lines).
+
+### 🧯 Kill Position DCA Guard
+
+*Never double the position right before the stop.*
+
+**The problem:** a position is close to its Kill Stop, the OrderFlow signal fires an adverse re-entry (DCA) and the position doubles. The stop is measured in USD, so with twice the size it is now only half the price move away, and it fires almost immediately. A real case: a SHORT with uPnL -$2.30 on a -$3 stop re-entered, doubled, and was killed after a ~0.7% move.
+
+**What it does:** when Kill Position is enabled, an adverse OrderFlow re-entry (DCA) is **skipped** if, after that add, less than **Kill Position DCA Guard (%)** of your Kill Position loss would be left before the stop.
+
+```text
+Kill Position Loss (USD):      3
+Kill Position DCA Guard (%):   50
+Current uPnL:                  -2.30   → only $0.70 (23%) of room left → DCA skipped
+```
+
+* Works in **USD and ATR mode**. In ATR mode the stop is recalculated with the new position size before deciding.
+* **Scale-In adds are not affected** (they only happen while in profit).
+* Default **50**, range 0–90, `0` disables it. Preserved when you switch presets.
+
 ### Circuit Breaker — Daily Realized PnL Limit
 
 *Prevents runaway losses in a single trading day.*
@@ -611,9 +710,9 @@ The Circuit Breaker is a daily safety net that tracks the **accumulated realized
 This protects against cascading kills: if a pair hits Kill Position three times in a volatile day, the Circuit Breaker stops the bot from opening a fourth position that could lose even more.
 
 **How it works:**
-1. Every time a position is closed (full sell, partial sell, or kill), the realized PnL is added to the daily accumulator.
-2. At UTC midnight, the accumulator resets to zero automatically.
-3. If the accumulator drops below -X% of CAPITAL, all entries are blocked. Exits and trailing continue normally — the bot can still close positions to protect you, it just won't open new ones.
+1. Every time a position is closed (full sell, partial sell, Kill Position or Liquidation Guard close), the real realized PnL of that close is added to the daily accumulator.
+2. At UTC midnight, the accumulator resets to zero automatically. The reset happens before any emergency exit of the new day is counted.
+3. If the accumulator drops below -X% of CAPITAL, all entries are blocked. Exits and trailing continue normally — the bot can still close positions to protect you, it just won't open new ones. While blocked, the 🚦 Entry Gate tile shows `BLOCKED BY CIRCUIT BREAKER`.
 
 **Example — USDT-ZEC on Binance Futures:**
 
@@ -709,18 +808,20 @@ It is a **safety net behind your software stop, not a replacement for it.** Whil
 
 1. When a position is open and Kill Position is enabled, the bot places a **reduce-only Stop Market order** tied to the position.
 2. The stop level is calculated from your **Kill Position Loss**, in USD or ATR mode, and is placed **slightly wider** than the software stop. The bot's own stop therefore always gets the first chance to act. The native order only fires if the software stop could not.
-3. Optionally, a **Take Profit Market order** is placed too. When no custom target is set, it mirrors your strategy's own **Target ROE**.
-4. The orders are **kept in sync automatically**:
+3. Optionally, a **Take Profit Market order** is placed too. When no custom target is set, it mirrors your strategy's own **Target ROE**. Since v1.5.16 the take profit **works on its own**: it does not need Kill Position, and it can rest on the exchange even with the native stop off.
+4. If Kill Position is switched off, the native stop is not placed (and a resting one is cancelled), because its level comes from Kill Position Loss. The take profit keeps working.
+5. The orders are **kept in sync automatically**:
    * They are resized when the position size changes through a DCA, a partial close or a Scale-In.
    * They are moved when your average entry changes.
    * They are cancelled when the position closes or flips side.
    * After a restart, the bot recognizes and re-adopts its own orders instead of duplicating them, and cleans up any orphaned trigger it finds.
-5. If a native trigger fills while the bot is offline or between ticks, the bot notices on its next cycle that the position was closed by the exchange, and **resets its internal state** (trailing, DCA counters, partial-close tracking) so the next cycle starts clean.
+6. If a native trigger fills while the bot is offline or between ticks, the bot notices on its next cycle that the position was closed by the exchange, and **resets its internal state** (trailing, DCA counters, partial-close tracking) so the next cycle starts clean.
 
 ### Requirements
 
 * **Hyperliquid only.** Other exchanges are not supported by the Safety Net yet.
-* **Enable Kill Position (uPnL Stop)** must be ON with a loss value configured. Without it there is no level to calculate and nothing is placed.
+* **For the native stop:** **Enable Kill Position (uPnL Stop)** must be ON with a loss value configured. Without it there is no stop level to calculate, so only the take profit (if enabled) is placed.
+* **For the native take profit:** nothing else is required. It works with or without Kill Position.
 * The native stop uses the same distance as Kill Position, plus a small buffer. If **Kill Position Loss** is too large for the position, the long stop would land at or below zero and can't be placed; the sidebar then shows `SL n/a (Kill loss > position)`. See the Kill Position Loss tip above.
 * **Live trading only.** Native triggers are never armed in paper or test modes.
 * Hyperliquid enforces a **$10 minimum order value**. A trigger below that is not sent.
@@ -730,9 +831,9 @@ It is a **safety net behind your software stop, not a replacement for it.** Whil
 
 | Parameter | Default | Description |
 | --- | --- | --- |
-| **Enable Exchange Safety Net** | `false` | Master switch. Places real trigger orders on Hyperliquid that survive a bot crash, network outage or server shutdown. Requires Kill Position to be on with a loss value set. |
-| **Place Stop Loss** | `true` | Places the native Stop Market order when a position is open. On by default, because a safety net without a stop order defeats the purpose. |
-| **Place Take Profit** | `false` | Places a native Take Profit Market order. Off by default: the strategy already manages profit-taking through trailing and OrderFlow exits, so this is only an optional hard floor in case those do not fire. |
+| **Enable Exchange Safety Net** | `false` | Master switch. Places real trigger orders on Hyperliquid that survive a bot crash, network outage or server shutdown. The stop needs Kill Position on with a loss value set; the take profit can be used on its own. |
+| **Place Stop Loss** | `true` | Places the native Stop Market order when a position is open. Needs Kill Position enabled. On by default, because a safety net without a stop order defeats the purpose. |
+| **Place Take Profit** | `false` | Places a native Take Profit Market order. Works with or without Kill Position and the native stop. Off by default: the strategy already manages profit-taking through trailing and OrderFlow exits, so this is only an optional hard floor in case those do not fire. |
 
 ### Example — ETH Long on Hyperliquid
 
@@ -751,8 +852,9 @@ You are long 0.5 ETH from an average entry of $2,500. The software stop sits whe
 🛟 Native SL/TP    SL 2260.0000 (9.60%) / TP off                  ← stop resting on the exchange
 🛟 Native SL/TP    SL 2260.0000 (9.60%) / TP 2530.0000 (1.20%)    ← stop and take profit resting
 🛟 Native SL/TP    SL n/a (Kill loss > position) / TP off         ← Kill Position Loss too large for this position, lower it
+🛟 Native SL/TP    SL off / TP 2530.0000 (1.20%)                  ← Kill Position off: only the take profit rests
 🛟 Native SL/TP    no position                                    ← nothing to protect
-🛟 Native SL/TP    KILL_POSITION_OFF                              ← Kill Position must be enabled
+🛟 Native SL/TP    KILL_POSITION_OFF                              ← Kill Position and Place Take Profit are both off: nothing to place
 🛟 Native SL/TP    OFF                                            ← Safety Net disabled
 ```
 
@@ -1244,6 +1346,23 @@ For most use cases, `long` gives a stable macro bias while execution stays fast 
 **Fallback Behavior**
 If the required indicator values are not yet computed (e.g., bot just started and hasn't collected enough candles for SMA200), the system gracefully falls back to the default SuperTrend direction from the main period. Direction locks in correctly once sufficient candle history has been collected — no manual intervention required.
 
+### 🧭 Confluence Entry Gate (Experimental)
+
+Institutional Trend is a direction selector, not an entry gate. That means a SHORT can still open right after a bounce, at the moment the trend read has gone neutral. **Confluence Entry Gate** (in the *Experimental & Logging* tab, off by default) closes that gap:
+
+* A **fresh entry** only opens when the **Confluence Score of its own side** is at least **Confluence Min Score** and **higher than the opposite side**.
+* Rebuys and DCA are not affected.
+* It uses the Confluence settings of the *Trend & Direction* tab (EMAs, VWMA, HTF Weight, Min Score), and works with any Institutional Trend engine.
+* Result: fewer entries, higher quality. When it blocks, the 🚦 Entry Gate tile shows `BLOCKED BY CONFLUENCE GATE`.
+
+```text
+🧭 Confluence gate    OK (6.5/2.0)       ← own side has enough score and leads
+🧭 Confluence gate    BLOCK (3.0/2.5)    ← not enough conviction, fresh entry held back
+🧭 Confluence gate    warming            ← not enough candles yet
+```
+
+The two numbers are the bull and the bear score.
+
 ---
 
 ## 🔹 16. Futures Margin & Compound Profits
@@ -1263,6 +1382,12 @@ Some exchanges allow you to use non-USD assets as margin for Futures positions. 
 * **AsterDex:** Reads your native margin, position, liquidation price and real cumulative funding, with live funding, Open Interest and tape data.
 * **BYDFi:** Position, margin and liquidation data are read through Gunbot. The Funding Rate Guard, the Open Interest Guard and the Exchange Safety Net are not available on BYDFi.
 
+**Futures Exchange is detected automatically.** The strategy reads the position through the adapter of the pair's real Gunbot exchange. If the **Futures Exchange** editor value is missing it is filled from the pair, and if it does not match the pair's exchange you get a one-time warning while the pair's exchange is used. This prevents a Binance pair from being read with the Hyperliquid adapter (and blocked by Hyperliquid's $10 minimum).
+
+**Collateral fixes in v1.5.16**
+* **BTC collateral mode** (Kraken `orderflow_krakenfutures_btc*` and Binance `orderflow_binancefutures_btc*`): every capital check now uses the converted USD value. With CAPITAL `1` BTC, re-buys and DCA are no longer blocked as if the budget were $1.
+* **AsterDex Multi-Assets:** pairs whose coin is also a collateral asset (SOL, ETH, BTC...) are no longer blocked by the capital guard. CAPITAL counts only what the pair really has open.
+
 > **Tip:** On exchanges where Gunbot cannot see your full collateral (e.g., non-USD assets on Kraken Futures, or spot USDC on Hyperliquid Unified Accounts), set your **Total Capital** to match your total available margin in USD. The strategy uses it as the effective margin budget.
 
 ### Compound Profits
@@ -1273,8 +1398,42 @@ Trade Size adjusts automatically based on cumulative realized PnL. Every time a 
 * **Losing cycle:** Next entries shrink to protect capital.
 (Hard floor at 25% of base size to prevent infinite shrinking).
 
+**What changed in v1.5.16**
+* The compound offset is kept in the **pair state**, not written to `config.js`. Every config write restarted the Gunbot core, which is now gone.
+* **Shorts** are counted correctly.
+* The offset is only seeded while a position is open, never right after a close, and the closes are walked in the right order.
+* **Switching Compound Profits off resets it.** Turn it back on to start again from your base Trade Size.
+
+### 🔥 Win Streak Trading Limit (Experimental)
+
+*Size up while the pair is winning. Back to base the moment it stops.*
+
+**Win Streak Trading Limit (%)** (in the *Experimental & Logging* tab, `0` = off) raises the **next entry** after every cycle closed in profit:
+
+* Each winning cycle adds this % of your Trade Size to the next entry. Example with Trade Size 10 and 50%: 10 → 15 → 20 → 25...
+* The **first DCA** of a cycle or a **losing close** (Kill Position, Liquidation Guard, stop) sends it back to the base Trade Size. After a DCA it can step up again on the next profitable close.
+* Only the **entry** grows. DCA and re-buys keep their normal size.
+* Long and short keep their own streak.
+* There is no separate maximum: **CAPITAL** caps the exposure.
+* When it is on, it **replaces Compound Profits** for the entry size.
+
+```text
+🔥 Win Streak    3 → TL 25.00 USD      ← 3 winning cycles in a row, next entry 25 USD
+🔥 Win Streak    0 → TL 10.00 USD      ← back to base
+```
+
 **Min Notional (USD)**
-When Compound shrinks your trade size, or when your Trade Size is simply small, an order can end up below the exchange's minimum order value. **Min Notional (USD)** blocks and logs such an order instead of sending a doomed request to the exchange. Set it to your exchange's minimum. Recommended on Hyperliquid: `11` (the exchange minimum is $10, and Hyperliquid also enforces a hard $10 floor regardless of this setting). `0` disables the check.
+An order can end up below the exchange's minimum order value, either because Compound shrank your trade size or because your Trade Size is simply small. **Min Notional (USD)** handles both cases:
+* **With Compound Profits on**, an entry or re-entry that the compound floor would push below the minimum is **sized up to Min Notional** instead, so a losing streak can never leave the bot unable to trade.
+* **Otherwise**, an order below the minimum is **blocked and logged** instead of sending a doomed request to the exchange.
+
+Set it to your exchange's minimum. Recommended on Hyperliquid: `11` (the exchange minimum is $10, and Hyperliquid also enforces a hard $10 floor regardless of this setting). `0` disables the check.
+
+Since v1.5.16 Min Notional also sets:
+* the **minimum size for closes and partials**, and
+* the **dust threshold**: a position below it is treated as dust and gets one clean close attempt.
+
+A **full close is never blocked** by the exchange minimum. The minimum only applies to opening and to partials. If a partial slice would end up just under the minimum, the partial sells the smallest amount that meets it, as long as the position allows it.
 
 ---
 
@@ -1287,6 +1446,8 @@ In Futures, holding a losing position while the market trends against you is fat
 > ⚠️ Hard rule: the position must still be **in profit** (price on the correct side of Break Even) before any exit fires. Closing at a loss is never permitted — unless **Allow Partial Close Below Entry** is enabled, which permits per-fill profitable reductions below the position average. See [Below-Entry Partial Close](#-below-entry-partial-close-soft-reduction).
 
 **Elastic Trailing:** The bot dynamically widens its trailing stop during high volatility (so you don't get wicked out) and tightens it when the market slows down (to lock in gains). Applies to both LONG and SHORT exits.
+
+**Partial closes at the real exit price:** partials sell at market, so their minimum close profit (**Partial Close Min ROE**) is checked at the real exit price. Before, with Dump/Pump Protection lowering the target, the check could be taken at the lowered target and the partial never fired. The chart line and the `Next Partial Close OF` tile no longer show a target below that floor. While a partial waits for the Heikin Ashi candle to turn, the `🌊 Partial SELL` tile shows `⏳ waiting HA red` (LONG) or `⏳ waiting HA green` (SHORT) instead of `READY`.
 
 **Trailing Exit Min Profit (%):** A trailing exit intentionally does not wait for the full *Minimum Profit to Exit* target, so a sharp reversal is not left waiting for it. By default it only requires a small fee-covering minimum (roughly twice your exchange fee). If you find trailing exits firing on almost no real move from entry, set **Trailing Exit Min Profit (%)** to the minimum move from your average entry that a trailing exit needs before it may fire. For example `1` requires at least 1%. Leave it at `0` to keep the default fee-based floor. It does not affect the full profit target, which still uses *Minimum Profit to Exit*.
 
@@ -1371,27 +1532,42 @@ After closing Fill 3 (1.0 @ $1,800):
   Exchange entry = ~$1,971  ← distorted, NOT used for GAIN
 ```
 
+### What the True Cost Drives (v1.5.16)
+
+When **Allow Partial Close Below Entry** is on and a True Cost is being tracked, the whole position is managed against it, not against the distorted exchange entry:
+
+* **Target Exit** — the full-close target, its chart line and its sidebar tile are measured from the True Cost.
+* **Trailing** — the trailing stop only arms once the position is really in profit against the True Cost, and resets against it. No more trailing line that can never sell.
+* **Re-entries and DCA** — the ladder follows the True Cost, so the bot keeps recycling lots after partials and bounces instead of freezing.
+* **Partials between entry and True Cost** are allowed, and their minimum close profit is measured on the slice that is sold.
+* The sidebar **Full Close** reference uses the same True Cost.
+
 ### TCB Persistence
 
-TCB is stored in two places for crash safety:
+* The True Cost is kept in the **pair state** and is **never written to `config.js`** (every config write used to restart the Gunbot core).
+* On a **first entry** it starts from the **exchange entry price**, so a stale value from an older cycle can never leak in.
+* When the position grows (DCA, Scale-In), the new size is added at market price. Right after a partial, a stale position update from the exchange is ignored, so the True Cost stays exactly where the partial left it.
+* It survives Gunbot's own state reverts and restarts.
+* On full position close, it resets automatically.
 
-- **Store** (`tcbTotalCost`, `tcbTotalQty`) — hot state, updated every tick
-- **Config** (`OF_TRUE_COST_BASIS`) — written to `config.js` on every below-entry partial close. Survives restarts, store wipes, and JSON reconstruction from the exchange
-
-If you need to recover from corrupted data, set `OF_TRUE_COST_BASIS` in your pair overrides to the correct value. Set it to `0` to force re-seeding from your current orders array on the next tick. On full position close, TCB resets to 0 automatically.
+**Manual recovery override:** the editor field **True Cost Basis (auto)** is only for emergencies. Leave it at `0` for normal use. Set it only if the pair state was lost in the middle of a cycle. A value more than 15% away from the current entry is ignored, and it is used for one cycle only. Never copy it to other pairs.
 
 ### What You See
 
-**Sidebar:** a `📊 True Cost` tile showing your TCB value and drift % vs exchange entry. Green when tracking normally, red when TCB > exchange entry (expected — remaining fills are the expensive ones).
+**Sidebar (🎯 Position section):**
+* `🧾 True Cost` — your TCB value and drift % vs the exchange entry. Green when tracking normally, red when the True Cost is worse than the exchange entry (expected: the remaining fills are the expensive ones).
+* `💵 True uPnL` — unrealized PnL and ROE measured against the True Cost, so it includes the losses booked by below-entry partials. The exchange uPnL/ROE tiles keep using the exchange entry.
 
-**Chart:** below-entry partial close targets appear as **orange lines** (instead of normal pink), making it easy to distinguish which partials are below your average entry.
+**Chart:**
+* A `🧾 TCB` line at the True Cost price.
+* Below-entry partial close targets appear as **orange lines** (instead of normal pink), making it easy to distinguish which partials are below your average entry.
 
 ### ⚠️ Important warnings
 
 1. **The exchange will show realized losses.** This is expected. The exchange doesn't know your per-fill intent — it sees every close below avg entry as a loss. Your net P&L across the full position cycle should be the same or better.
 2. **Your GAIN target shifts up.** After removing cheap fills, the remaining position is more expensive. TCB handles this automatically, but be aware that your full-close target will be higher than what the exchange entry suggests.
 3. **Works best with multiple DCA entries at spread prices.** If all your fills are clustered at similar prices, there won't be any "cheap fills" to close. The feature shines with wide DCA spreads.
-4. **FUTURES_MIN_CLOSE_PROFIT still applies.** The minimum ROE% floor is calculated against the fill price (not avg entry) when below-entry mode is active.
+4. **Partial Close Min ROE (%) still applies.** In below-entry mode it is measured on the fill being sold (not on the average entry), and always at the real exit price.
 
 ### When to enable this
 
@@ -1402,8 +1578,8 @@ If you need to recover from corrupted data, set `OF_TRUE_COST_BASIS` in your pai
 ### Interaction with other features
 
 - **Compound Profits**: TCB and Compound are independent trackers. Both can run simultaneously.
-- **Dump & Pump Protection**: Below-entry partials still respect `OF_PARTIAL_DUMP_PROTECT` — the lowered profit floor applies to the fill-based ROE calculation.
-- **Kill Position**: Uses unrealized PnL from the exchange, not TCB. If KILL_POSITION triggers, it closes the full position regardless of TCB state.
+- **Dump & Pump Protection**: Below-entry partials still respect **Dump/Pump Protection** — the lowered profit floor applies to the fill-based calculation, checked at the real exit price.
+- **Kill Position**: Uses unrealized PnL from the exchange, not TCB. If Kill Position triggers, it closes the full position regardless of TCB state.
 - **Same Ratio**: Compatible. Only the price gate changes, not the sizing logic.
 
 ---
@@ -1419,7 +1595,30 @@ Instead of guessing fixed percentage drops for your DCA (Re-Entry DCA Spread), W
 
 You can map this to the Period TF, Long TF, or Daily TF, and fine-tune the spacing with **Re-Entry ATR Multiplier**.
 
-**The DCA ladder never freezes after a bounce.** A DCA normally has to land at a better price than your previous order. Earlier versions stopped the ladder for good the first time price bounced slightly and one order landed a bit worse than the last. Now a re-entry that is priced worse than the previous order is still allowed, as long as price remains **on the losing side of your overall average entry**. In other words: if averaging in still makes sense, the ladder keeps working.
+**The DCA ladder never freezes after a bounce.** A DCA normally has to land at a better price than your previous order. Earlier versions stopped the ladder for good the first time price bounced slightly and one order landed a bit worse than the last. Now a re-entry that is priced worse than the previous order is still allowed, as long as price remains **on the losing side of your overall average entry**. In other words: if averaging in still makes sense, the ladder keeps working. With below-entry partials on, "your average entry" means the **True Cost** of the position, so re-entries keep recycling lots after partials too.
+
+**Kill Position DCA Guard:** with Kill Position enabled, an adverse DCA that would leave too little room before the Kill Stop is skipped. See [Kill Position DCA Guard](#-kill-position-dca-guard).
+
+**Restart & desync safety:** no DCA, rebuy or Scale-In is placed on the candle right after a restart, because the order history may still be incomplete. New entries without a position are not affected. If Gunbot stops receiving fills or candles (for example a dropped WebSocket), the strategy will not enter again on top of a filled order it cannot see yet, and pauses entries while candles are frozen.
+
+### 📐 DCA Trading Limit Multiplier (Experimental)
+
+*Bigger buys deeper in the ladder, so the average comes down faster.*
+
+By default every DCA uses your normal Trade Size. **DCA Trading Limit Multiplier** (in the *Experimental & Logging* tab, `off` by default) makes each DCA buy bigger the deeper the ladder goes. It applies to every DCA, classic TA and OrderFlow re-entries, but **never to the first entry and never to Scale-In**.
+
+| Mode | How the DCA grows |
+| --- | --- |
+| `off` | Normal Trade Size for every DCA. |
+| `manual` | Each DCA is a fixed % bigger than the previous one. Separate factor for Long and Short (`1` = disabled). |
+| `atr` | The DCA grows with how far price has moved against your average entry, measured in ATR of the timeframe you choose (`period`, `long` or `daily`). Separate sensitivity for Long and Short (`0` = disabled). |
+
+* **Max Multiplier** caps any single DCA, in multiples of your Trade Size (default `3`).
+* **CAPITAL** and **Min Notional** still apply after the multiplier.
+* Short defaults are neutral (`1` / `0`): a short squeeze has no natural ceiling, so a growing short DCA carries more risk.
+* The sidebar shows a `📈 DCA TL Mult` tile with the current multiplier and the size of the next DCA, e.g. `×1.47 → 36.75 USD (manual, DCA step 5)`.
+
+> ⚠️ This raises your exposure quickly in a deep move. Set CAPITAL and your Kill Position with that in mind.
 
 ---
 
@@ -1438,6 +1637,8 @@ Every Scale-In add must pass all of these:
 3. **The OrderFlow signal and the S/R rules still apply**, exactly as for any other entry.
 4. **A cap on the number of adds per cycle**, set separately for Long and Short.
 5. Optionally, **at least one partial close must have happened first**.
+
+**Scale-In: Allow While Underwater** (off by default) relaxes rule 1: it also allows an add on a favorable bounce while the position is still net negative overall, for example after an adverse DCA extended the position at a worse price. Scale-In and adverse DCA trigger on opposite moves from the last fill, so they take turns instead of competing. **Scale-In Max Adds** still caps it. Rule 2 (below the Target ROE) still applies.
 
 **Direction — a raw price rule**
 **Scale-In Direction** decides on which side of your **last order price** an add may trigger. It is a plain price direction, the same for Longs and Shorts:
@@ -1463,6 +1664,7 @@ Because the profit rule always applies, a direction that is adverse for your sid
 | **Scale-In Spread Below Last Order (%)** | `0.5` | Distance below the last order required to trigger an add. Independent of the Re-Entry DCA Spread. |
 | **Scale-In Max Adds (Long)** | `3` | Maximum adds per cycle while the position is Long. `0` = unlimited (your capital limit is the only brake). Resets when the cycle closes. |
 | **Scale-In Max Adds (Short)** | `3` | Same, applied while the position is Short. |
+| **Scale-In: Allow While Underwater** | `false` | Also allow adds on a favorable bounce while the position is still net underwater. Max Adds still applies. |
 | **Re-Entry Scale: Auto Spread** | `false` | Calculate the "above" spread automatically from ATR instead of the fixed percentage. |
 | **Re-Entry Scale: Auto Spread Timeframe** | `long` | Timeframe used for that ATR: `period`, `long` or `daily`. |
 | **Scale Only After Partial Close** | `true` | Blocks every Scale-In add until at least one partial close has happened. |
@@ -1490,7 +1692,8 @@ You are long SOL from $150.00.
 ```text
 📈 Scale up        target ~150.75            ← next Scale-In trigger (Long)
 📉 Scale down      target ~149.25            ← next Scale-In trigger (Short)
-📈 Scale up        ⏳ IN ZONE                ← price is at the trigger
+📈 Scale up        ⏳ IN ZONE                ← price is at the trigger and the profit window allows the add
+📈 Scale up        ⏳ waiting profit         ← price is at the trigger, but the position is not yet in the profit window
 📈 Scale up        🔒 LOCKED (trail armed)   ← no more adds this cycle
 🔒 Above guard     WAITING PARTIAL           ← Scale Only After Partial Close is holding it back
 ```
@@ -1505,9 +1708,11 @@ You are long SOL from $150.00.
 
 Wick Magic Futures ships with **11 ready-to-trade profiles** plus a full manual mode. Each preset auto-configures timeframes, profit targets, trailing behavior, session gating, and all internal tuning — while always preserving your personal settings. These are never overwritten by a preset switch:
 
-* **Account & sizing:** Total Capital, Trade Size, Leverage, Futures Exchange, Position Direction, Entry Cooldown, Compound Profits, Institutional Absorption
+* **Account & sizing:** Total Capital, Trade Size, Leverage, Futures Exchange, Position Direction, Entry Cooldown, Compound Profits (OF and Classic TA), Win Streak Trading Limit, Institutional Absorption
 * **Direction & modes:** Institutional Trend Engine and Timeframe, Trend Shield Engine, Profit Target Mode, Dead Zone Mode
-* **Risk settings:** Max Annualized Funding Rate (%), the Kill Position modes, multipliers and trail activation, Circuit Breaker, Volatility Percentile Gate, ATR Strength Classifier, ROC Momentum Filter, Chop Guard, and the S/R Direction Exit loss settings
+* **Risk settings:** Max Annualized Funding Rate (%), **all Kill Position settings** (the master switch, Trailing Stop, the USD loss / trail / take-profit values, the mode, the ATR multipliers, the trail activation and the Kill Position DCA Guard), Circuit Breaker, Volatility Percentile Gate, ATR Strength Classifier, ROC Momentum Filter, Chop Guard, and the S/R Direction Exit loss mode, max loss and max position
+
+> **Your stop is never switched off by a preset.** Before v1.5.5 a preset switch could turn Kill Position off without warning. Kill Position is always set by you: no preset touches it.
 
 ### How Presets Work
 
@@ -1652,8 +1857,8 @@ Below are the key parameters configurable directly from the Gunbot GUI editor, o
 | **Compound Profits** | `false` | Automatically adjusts Trade Size after each completed full close by adding/subtracting realized PnL. Hard floor at 25% of base value. |
 | **Warmup Sampling** | `true` | Blocks new Orderflow entries until enough GA calibration samples are collected (default 180 samples, roughly 15 hours on 5m candles). Re-entries on existing positions are never blocked. |
 | **Compound Profits (Classic TA)** | `false` | Same as Compound Profits but for the classic TA entry branch. |
-| **Min Notional (USD)** | `0` | Minimum USD notional for OrderFlow entries and re-entries. Orders below it are blocked and logged instead of being sent to the exchange. Set to your exchange minimum. Recommended `11` on Hyperliquid. `0` disables. |
-| **Futures Exchange** | `hyperliquid` | Select the futures exchange: `hyperliquid`, `dydx`, `binancefutures`, `krakenFutures`, `bydfi`, `asterfutures`. Must match the exchange configured in Gunbot for this pair. Tells the strategy which adapter to use for reading native position data. |
+| **Min Notional (USD)** | `0` | Minimum USD notional for OrderFlow entries and re-entries. With Compound on, a compounded size below it is raised to it; otherwise orders below it are blocked and logged instead of being sent to the exchange. When set, it is also the minimum size for closes and partials, and positions below it are treated as dust. A full close is never blocked. Set to your exchange minimum. Recommended `11` on Hyperliquid. `0` disables. |
+| **Futures Exchange** | `hyperliquid` | Select the futures exchange: `hyperliquid`, `dydx`, `binancefutures`, `krakenFutures`, `bydfi`, `asterfutures`. Tells the strategy which adapter to use for reading native position data. If it is missing it is filled from the pair's Gunbot exchange, and on a mismatch the pair's real exchange is used (with a one-time warning). |
 
 ### Essential Strategy Settings
 
@@ -1699,7 +1904,7 @@ Below are the key parameters configurable directly from the Gunbot GUI editor, o
 | **Keep Min Value (USD notional)** | `0` | Minimum position notional to preserve. |
 | **Enable Kill Position (uPnL Stop)** | `false` | Master switch for the USD-based emergency exit. Closes the entire position at market if uPnL hits the configured threshold. Runs before all other logic on every tick. |
 | **Enable Trailing Stop** | `false` | Activates trailing mode. Tracks the peak uPnL reached during the position. Fires if uPnL drops more than Trail Distance below that peak. Only arms once profit reaches the Trail Activation level, and never closes below break-even. Hard stop remains active in parallel. |
-| **Kill Position Loss (USD)** | `100` | Maximum tolerable loss in USD. Closes position immediately if unrealized PnL (funding-adjusted, from exchange) drops to or below -$X. Range: 10–1000. |
+| **Kill Position Loss (USD)** | `100` | Maximum tolerable loss in USD. Closes position immediately if unrealized PnL (funding-adjusted, from exchange) drops to or below -$X. In ATR mode it acts as a safety floor: the stop uses whichever is larger, this value or the ATR threshold. Range: 10–1000. |
 | **Trail Distance (USD)** | `50` | Trail distance in USD from peak uPnL. Example: peak was +$200, trail is $50 → kill fires at +$150 uPnL. Range: 5–500. |
 | **Kill Position Take Profit (USD)** | `0` | Flat USD take profit target. If unrealized PnL reaches +$X the position closes immediately. Set to 0 to disable. Independent of ROE trailing — ideal for small entries where a fixed dollar target makes more sense than a percentage. Range: 0–1000. |
 | **Kill Position Mode** | `USD` | `USD` = fixed dollar thresholds (classic). `ATR` = dynamic thresholds that scale with volatility and position size. In ATR mode, stop/trail/TP are computed as multiplier × ATR × position_qty, auto-adjusting per pair and market conditions. |
@@ -1708,15 +1913,16 @@ Below are the key parameters configurable directly from the Gunbot GUI editor, o
 | **KP ATR Take Profit Multiplier** | `0` | ATR mode only. Take profit = this × ATR × position_qty. Set to 0 to disable. Example: 3.0 × ATR of $1.50 × 10 qty = +$45 TP. Range: 0–6. |
 | **KP Trail Activation (USD)** | `0` | USD mode only. The trail only arms once uPnL reaches this value. `0` = automatic: set to the trail distance, so the earliest exit is break-even and never a loss. Values below the trail distance are raised to it. Set above the trail distance for a profit-only exit. |
 | **KP ATR Trail Activation Multiplier** | `0` | ATR mode only. The trail only arms once uPnL reaches this × ATR × position quantity. `0` = automatic (same as the Trail Distance Multiplier). Set higher for a profit-only exit. Scales with volatility and position size. |
+| **Kill Position DCA Guard (%)** | `50` | Only when Kill Position is enabled. Skips an adverse OrderFlow re-entry (DCA) if, after the add, less than this % of your Kill Position loss would be left before the Kill Stop. Works in USD and ATR mode. Scale-In adds are not affected. `0` disables. Range: 0–90. |
 | **Circuit Breaker — Max Daily Loss %** | `0` | Daily realized PnL circuit breaker. If accumulated realized losses for the day exceed this % of CAPITAL, all new entries (OF and TA) are blocked until UTC midnight. Set to 0 to disable. Example: 3.5 means stop opening new positions after losing 3.5% of your CAPITAL in one day. Range: 0–20. |
 
 ### Exchange Safety Net (Hyperliquid)
 
 | Parameter | Default | Description |
 | --- | --- | --- |
-| **Enable Exchange Safety Net** | `false` | Places real trigger orders directly on Hyperliquid that survive a bot crash, network outage or server shutdown. Requires Kill Position to be on with a loss value set. Hyperliquid only. See Section 12. |
-| **Place Stop Loss** | `true` | Places a native Stop Market order when a position is open. Derived from Kill Position Loss, slightly wider so the software stop acts first. |
-| **Place Take Profit** | `false` | Places a native Take Profit Market order. When no custom target is set it mirrors your Target ROE. |
+| **Enable Exchange Safety Net** | `false` | Places real trigger orders directly on Hyperliquid that survive a bot crash, network outage or server shutdown. The stop needs Kill Position on with a loss value set; the take profit can be used on its own. Hyperliquid only. See Section 12. |
+| **Place Stop Loss** | `true` | Places a native Stop Market order when a position is open. Derived from Kill Position Loss, slightly wider so the software stop acts first. Needs Kill Position enabled. |
+| **Place Take Profit** | `false` | Places a native Take Profit Market order. When no custom target is set it mirrors your Target ROE. Works with or without Kill Position. |
 
 ### Smart Capital Management
 
@@ -1745,6 +1951,7 @@ Below are the key parameters configurable directly from the Gunbot GUI editor, o
 | **Scale-In Spread Below Last Order (%)** | `0.5` | Distance below the last order required to trigger an add. Independent of the Re-Entry DCA Spread. |
 | **Scale-In Max Adds (Long)** | `3` | Maximum adds per cycle while Long. `0` = unlimited. Resets when the cycle closes. |
 | **Scale-In Max Adds (Short)** | `3` | Same, while Short. |
+| **Scale-In: Allow While Underwater** | `false` | Also allow Scale-In adds on a favorable bounce while the position is still net underwater (e.g. after an adverse DCA). Max Adds still applies. |
 | **Re-Entry Scale: Auto Spread** | `false` | Compute the Scale-In "above" spread automatically from ATR. |
 | **Re-Entry Scale: Auto Spread Timeframe** | `long` | Timeframe for the automatic Scale-In spread: `period`, `long`, `daily`. |
 | **Scale Only After Partial Close** | `true` | Blocks every Scale-In add until at least one partial close has happened. |
@@ -1778,17 +1985,22 @@ Below are the key parameters configurable directly from the Gunbot GUI editor, o
 | Parameter | Default | Description |
 | --- | --- | --- |
 | **S/R Confluence** | `true` | Enable multi-timeframe Support/Resistance confluence detection. Daily levels are always included even without multi-TF overlap. |
-| **S/R Proximity (%)** | `1` | How close price must be to an S/R level to consider entry valid. Daily and confluent levels get 1.5× extended proximity. Range: 0.1–5%. |
+| **S/R Proximity (%)** | `1` | How close price must be to an S/R level to consider entry valid. Major levels get a slightly wider proximity. Range: 0.1–5%. |
 | **S/R Confluence Zone (%)** | `1` | Max gap between timeframe pivots to merge into one zone. Range: 0.1–5%. |
 | **Allow 4h-Only S/R Levels** | `true` | When no daily or confluent level is near price, also accept standalone long-timeframe levels as valid entry zones. |
-| **Enable Smart S/R Bias** | `true` | Restricts new entries based on weighted analysis of all nearby S/R zones. Near support → only LONG. Near resistance → only SHORT. Daily levels carry 2× weight. Requires S/R Confluence enabled. |
-| **Break Confirmation Candles** | `3` | Number of candles that must close on the other side of an S/R zone to confirm a breakout or breakdown. Options: 1–10. |
+| **S/R Proximity Gate (Entries)** | `true` | ON: a fresh entry needs price inside or within S/R Proximity % of a qualifying level. OFF: fresh entries are allowed anywhere; Smart S/R Bias and the Direction Exit stay active, and DCA still needs a nearby level. |
+| **Enable Smart S/R Bias** | `true` | Restricts new entries based on all nearby S/R zones. Near support → only LONG. Near resistance → only SHORT. Major levels carry more authority. Requires S/R Confluence enabled. |
+| **Break Confirmation Candles** | `3` | Number of candles that must close on the other side of an S/R zone to confirm a breakout or breakdown. Counted on the level's own timeframe (4h candles for a 4h level, daily for a daily level). Options: 1–10. |
 | **Max Re-Entries per S/R Level** | `2` | Maximum re-entries allowed at the same S/R level before waiting for the next distinct zone. Range: 0–10. |
 | **S/R Direction Exit** | `false` | Early exit when the position contradicts the S/R bias and the imbalance has flipped. Only fires for small positions (up to Max Position × margin). Allows a small configurable loss to escape wrong-side entries quickly. |
-| **Direction Exit Max Position (×)** | `2` | Maximum position size (as multiple of a single trade's margin) for S/R Direction Exit to activate. Larger positions are managed by normal exit logic. Range: 1–5. |
+| **Direction Exit Max Position (×)** | `2` | Maximum position size (as multiple of a single trade's margin) for S/R Direction Exit to activate. Larger positions are managed by normal exit logic. To keep it active after DCAs: 1 + allowed DCAs + 1. Range: 1–10. |
 | **Direction Exit Max Loss (%)** | `2` | Maximum ROE loss tolerated when closing a wrong-side position. The position is small (capped by max multiplier), so absolute loss is bounded. Range: 0.5–10%. |
 | **Direction Exit Loss Mode** | `price` | How Max Loss is measured: `price` (percentage of price change, leverage-independent) or `margin` (percentage of margin used, scales with leverage). |
 | **Direction Exit Timeframe** | `all` | Which S/R levels the exit may react to: `all`, `long` (higher timeframe only) or `daily` (most conservative). |
+| **Direction Exit Min Hold (candles)** | `10` | Minimum time in position, in main-period candles, before the Direction Exit may close. `0` = off. Range: 0–20. |
+| **Direction Exit Imbalance Mode** | `threshold` | `threshold`: the imbalance must cross the calibrated exit threshold. `sign`: any imbalance against the position counts (previous behavior, very sensitive). |
+| **Direction Exit Strict Timeframe** | `true` | With Timeframe `long` or `daily`, ignore levels merged with a short-term level. |
+| **Direction Exit Confluence Confirmation** | `false` | Extra confirmation before closing: the Confluence Score must also confirm the trend turned against the position. Works with any Institutional Trend engine. |
 
 ### Institution Hours (Orderflow)
 
@@ -1805,27 +2017,19 @@ Below are the key parameters configurable directly from the Gunbot GUI editor, o
 | **Scout: Require Volume** | `true` | Require above-average volume in scout mode. |
 | **Scout: Volume Multiplier** | `1.3` | Volume must be at least this × average in dead zone. Range: 1.0–3.0. |
 
-### ATR Strength Classifier (Orderflow)
+### Protections
+
+*ATR Strength Classifier, ROC Momentum Filter and Chop Guard share one tab. They only filter fresh entries (no open position). See Section 9.*
 
 | Parameter | Default | Description |
 | --- | --- | --- |
-| **ATR Strength Classifier** | `false` | Classifies the market into Dead / Weak / Average / Strong / Rekt by comparing ATR with its rolling average. Quiet and extreme conditions raise the entry bar. Stacks with Scout mode and the Vol Gate. |
+| **ATR Strength Classifier** | `false` | Classifies the market into Dead / Weak / Average / Strong / Rekt. Quiet and extreme conditions raise the entry bar. Stacks with Scout mode and the Vol Gate. |
 | **ATR SMA Period** | `50` | Number of candles used for the rolling ATR average. Minimum 10. |
-
-### ROC Momentum Filter (Orderflow)
-
-| Parameter | Default | Description |
-| --- | --- | --- |
 | **ROC Momentum Filter** | `false` | Blocks fresh entries when the last N rate-of-change readings are all shrinking, meaning the move is losing steam. |
 | **Auto-Override on Confluence Trend** | `false` | Skip the veto when the Confluence trend already backs the entry direction. Only has an effect with Institutional Trend Engine `confluence`. |
 | **ROC Candle Span** | `1` | Candles between each ROC measurement. |
 | **ROC Lookback Bars** | `3` | Consecutive shrinking readings needed to block. Range 2–6. |
 | **ROC Min Magnitude %** | `0.2` | Minimum size of the strongest reading before the check activates. |
-
-### Chop Guard (Orderflow)
-
-| Parameter | Default | Description |
-| --- | --- | --- |
 | **Chop Guard** | `false` | Hard-blocks fresh Orderflow entries while ADX is below the floor (no clear trend). Requires Orderflow Mode. |
 | **ADX Floor** | `18` | Entries are blocked while ADX is below this value. ADX is read on the pair's own Candle Period. |
 
@@ -1844,7 +2048,7 @@ Below are the key parameters configurable directly from the Gunbot GUI editor, o
 | **Legacy Fast Partial Close** | `true` | Use the fast legacy partial close path (lot-by-lot immediate dispatch). |
 | **Partial Close: Orderflow Gate** | `false` | Decouple partial sell method from entry method — use OF exit gate for partial closes even when entries are classic TA. |
 | **Allow Partial Close Below Entry** | `false` | Close individual fills that are profitable even when price is below avg entry. Tracks True Cost Basis (TCB) automatically. See [Below-Entry Partial Close](#-below-entry-partial-close-soft-reduction). |
-| **True Cost Basis (auto)** | `0` | Auto-maintained weighted average cost of remaining fills after below-entry partials. Set to `0` to force re-seed from orders. Do not modify unless recovering from data loss. |
+| **True Cost Basis (auto)** | `0` | Manual recovery override only. The strategy tracks the True Cost in the pair state and never writes it here. Leave at `0`; set it only after losing the pair state mid-cycle. Ignored if more than 15% away from the current entry, used for one cycle only. Never copy it to other pairs. |
 
 ### Limit Orders
 
@@ -1869,38 +2073,29 @@ Below are the key parameters configurable directly from the Gunbot GUI editor, o
 | **Enable Elastic Trailing** | `true` | Recalculate trailing stop based on volatility, volume and other metrics. |
 | **Detailed Trailing Logs** | `false` | Enable verbose trailing diagnostics in console. |
 
-### Fear & Greed Index (FGI) Settings
+### Fear & Greed
+
+*Alternative.me (free), CoinMarketCap (API key required) and the Mimix scaling profile share one tab, ordered by source. Cache and CMC debug settings are no longer in the editor and keep their default values; existing configs are kept.*
 
 | Parameter | Default | Description |
 | --- | --- | --- |
-| **Enable Fear & Greed Index** | `false` | Use FGI to block entries in extreme sentiment. |
+| **Enable Fear & Greed (Alternative.me)** | `false` | Use the Alternative.me FGI as a global shield that blocks entries in extreme sentiment. |
 | **FGI Minimum Entry** | `40` | Below this value, new entries are blocked. |
 | **FGI Tight Exit** | `80` | Above this value, tight trailing/exit mode is enabled. |
-| **FGI Cache (minutes)** | `1340` | Cache duration for FGI API calls. |
 | **FGI Strict Mode** | `false` | Apply FGI gating to DCA re-entries as well as new entries. |
-
-### Coinmarketcap Fear & Greed Index
-
-| Parameter | Default | Description |
-| --- | --- | --- |
-| **Enable CMC Fear & Greed** | `false` | Activates CoinMarketCap FGI module (Requires API key). |
-| **Use CMC Scale Trading Limit** | `false` | Dynamically scale Trade Size Per Entry using CMC FGI. |
+| **Enable CMC Fear & Greed** | `false` | Activates the CoinMarketCap FGI module (requires API key). |
 | **CoinMarketCap API Key** | *(empty)* | Your CMC API key. |
 | **CMC Minimum Entry** | `40` | Below this value, new entries are blocked. |
-| **CMC Cache (minutes)** | `1440` | Cache duration for CMC API calls. |
 | **CMC Strict Mode** | `false` | Apply CMC gating to DCA re-entries. |
-| **CMC Debug Logs** | `false` | Enable verbose CMC diagnostics. |
-
-### FGI Mimix Scaling Profile
-
-| Parameter | Default | Description |
-| --- | --- | --- |
+| **Use CMC Scale Trading Limit** | `false` | Dynamically scale Trade Size Per Entry using CMC FGI. |
 | **Use FGI Mimix Profile** | `false` | Dynamically scales Trade Size Per Entry by sentiment: bigger entries in fear, smaller in greed. |
 | **Multiplier: Extreme Fear (0-24)** | `1.25` | Capital multiplier during Extreme Fear. Range: 0.1–5. |
 | **Multiplier: Fear (25-44)** | `1.1` | Capital multiplier during Fear. Range: 0.1–5. |
 | **Multiplier: Neutral (45-54)** | `1.0` | Capital multiplier during Neutral sentiment. Range: 0.1–5. |
 | **Multiplier: Greed (55-74)** | `0.8` | Capital multiplier during Greed. Range: 0.1–5. |
 | **Multiplier: Extreme Greed (75-100)** | `0.6` | Capital multiplier during Extreme Greed. Range: 0.1–5. |
+
+> **Mimix with CoinMarketCap:** the band ranges above are the Alternative.me bands. When the source is CoinMarketCap, Mimix uses CMC's own bands (0-20 / 20-40 / 40-60 / 60-80 / 80-100), so a CMC reading of 58 is scaled as Neutral, not as Greed.
 
 ### Funding
 
@@ -1987,6 +2182,16 @@ Below are the key parameters configurable directly from the Gunbot GUI editor, o
 | --- | --- | --- |
 | **Enable Console Logging** | `true` | Show detailed strategy logs in the Gunbot console. |
 | **Dump Log to File** | `false` | Write full logs to disk (performance impact). |
+| **Direction Exit Re-Entry Lock (experimental)** | `false` | After an S/R Direction Exit, the same side is not reopened until price closes back beyond the broken level (or 24h pass). Requires S/R Direction Exit. |
+| **DCA Trading Limit Multiplier** | `off` | `off`, `manual` or `atr`. Makes each DCA buy bigger the deeper the ladder goes. Never applies to the first entry or to Scale-In. See Section 18. |
+| **DCA TL Multiplier: Manual Factor (Long)** | `1.08` | Manual mode, Long. Each DCA is this factor bigger than the previous one. `1` = disabled. |
+| **DCA TL Multiplier: Manual Factor (Short)** | `1` | Manual mode, Short. Neutral by default. |
+| **DCA TL Multiplier: ATR Timeframe** | `long` | ATR mode. Timeframe used to measure the distance from entry: `period`, `long` or `daily`. |
+| **DCA TL Multiplier: ATR Sensitivity (Long)** | `0.25` | ATR mode, Long. How fast the DCA grows with the distance below the average entry. `0` = disabled. |
+| **DCA TL Multiplier: ATR Sensitivity (Short)** | `0` | ATR mode, Short. Disabled by default. |
+| **DCA TL Multiplier: Max Multiplier** | `3` | Hard cap for any single DCA, in multiples of the Trade Size, in both modes. |
+| **Confluence Entry Gate** | `false` | Fresh entries only open when the Confluence Score backs their side (at least Min Score and above the other side). Rebuys and DCA are not affected. See Section 15. |
+| **Win Streak Trading Limit (%)** | `0` | Each cycle closed in profit raises the next entry by this % of the Trade Size. Back to base on the first DCA or a losing close. Replaces Compound for the entry when on. `0` = off. See Section 16. |
 | **Strategy Nickname** | `Wick Magic Futures` | Display name shown in tournament and leaderboard stats. |
 
 ---
@@ -1999,7 +2204,7 @@ When you enable Orderflow Mode, the Gunbot sidebar replaces classic metrics with
 
 | Tile | Description |
 | --- | --- |
-| **🌊 OrderFlow Fut 1.5.4** | Strategy version and active branch: `LONG` / `SHORT` |
+| **🌊 OrderFlow Fut 1.5.16** | Strategy version and active branch: `LONG` / `SHORT` |
 | **ROC (annualized)** | Annualized return on capital since the pair started trading |
 | **🕯️ Heikin Color** | Current Heikin Ashi candle color: `green` / `red` |
 | **🕒 Days Trading** | How many days this pair has been running |
@@ -2013,6 +2218,8 @@ When you enable Orderflow Mode, the Gunbot sidebar replaces classic metrics with
 | **💰 Position margin** | Actual margin committed to the current position (notional divided by leverage). Your real collateral exposure. |
 | **💵 Margin available** | Available margin for new positions |
 | **📦 Position size** | Current open position size in quote currency |
+| **🧾 True Cost** | True Cost Basis and its drift vs the exchange entry, e.g. `2,250.00 (+3.42%)`. Only with Allow Partial Close Below Entry and a tracked True Cost. |
+| **💵 True uPnL** | Unrealized PnL and ROE measured against the True Cost (includes losses booked by below-entry partials). |
 
 ### 🛟 Risk & Protection
 
@@ -2022,7 +2229,7 @@ When you enable Orderflow Mode, the Gunbot sidebar replaces classic metrics with
 | **🛡️ Liq. Limit** | Current distance vs your configured buffer, and the price at which the bot will close. Example: `35.4% / 20% → 3,730.10`. Red when inside the danger zone. |
 | **🔪 Kill Position** | `OFF`, or current uPnL vs kill threshold, with take-profit and trail info. `[ATR]` tag in ATR mode. A `⚠️` marker means the trail activation was automatically raised to the trail distance. |
 | **🚨 Circuit Breaker** | `OFF` / `$-5.20 / -$14.0` (within limits) / `$-15.00 / -$14.0 ⛔` (entries blocked). Resets at UTC midnight. |
-| **🛟 Native SL/TP** | State of the Exchange Safety Net on Hyperliquid: `OFF`, `no position`, `KILL_POSITION_OFF`, or the resting trigger levels with distance to price, e.g. `SL 2260.0000 (9.60%) / TP off`. |
+| **🛟 Native SL/TP** | State of the Exchange Safety Net on Hyperliquid: `OFF`, `no position`, `KILL_POSITION_OFF`, or the resting trigger levels with distance to price, e.g. `SL 2260.0000 (9.60%) / TP off`. `SL off` means Kill Position is off and only the take profit rests. |
 
 ### 🚪 Exit & Trailing
 
@@ -2031,10 +2238,10 @@ When you enable Orderflow Mode, the Gunbot sidebar replaces classic metrics with
 | Tile | Description |
 | --- | --- |
 | **📐 Profit Mode** | `Price %` or `ROE (÷10x)`: how GAIN, Minimum Profit and the other profit thresholds are interpreted |
-| **🎯 Target Exit** | Price target for full exit based on your profit target |
+| **🎯 Target Exit** | Price target for full exit based on your profit target. Measured from the True Cost when it is active. |
 | **🎗️ Dyn Trailing** | Current dynamic trailing % |
 | **🔻 Trailing Stop** | Current absolute trailing stop price |
-| **🌊 Partial SELL** | `ACTIVE` / `READY`: partial close state |
+| **🌊 Partial SELL** | `ACTIVE` / `READY` / `⏳ waiting HA red` (LONG) / `⏳ waiting HA green` (SHORT): partial close state. The waiting state means the target is reached and the partial waits for the Heikin Ashi candle to turn. |
 | **🌊 Next Partial Close OF** | Price of the next OrderFlow partial close, with distance. Shows `🎯 Full Close active` when price is already in the full-close zone. Needs a position with at least 2 entries. |
 | **Order Type** | `🧱 Limit` (Limit Orders mode) / `💸 Market` |
 
@@ -2053,15 +2260,14 @@ When you enable Orderflow Mode, the Gunbot sidebar replaces classic metrics with
 | **🪤 Trap guard** | `CLEAR` / `🐂 Bull trap` / `🐻 Bear trap` |
 | **🔬 PTH trades** | Public Trade History sample count and age. A 📡 marks a Signal Pair source. |
 | **🔄 Rebuy enabled** | Whether DCA re-entries are active |
-| **🔒 Above guard** | Scale-In guard state: `OFF` / `PARTIAL OK ✓` / `WAITING PARTIAL` |
+| **🔒 Above guard** | Scale-In guard state: `OFF` / `PARTIAL OK ✓` (only after a real partial close) / `WAITING PARTIAL` |
 | **📉 Next DCA (drop)** / **📈 Next DCA (rise)** | Target price for the next DCA (drop for Long, rise for Short). `🎯 IN ZONE` when active, `⛔ S/R 2/2` when the S/R zone limit is reached. |
-| **📈 Scale up** / **📉 Scale down** | Target price for the next Scale-In add. `⏳ IN ZONE` when active, `🔒 LOCKED (trail armed)` once the trail has armed. |
-| **🏗️ S/R gate** | `ON (±x%)` with proximity, or `OFF` |
+| **📈 Scale up** / **📉 Scale down** | Target price for the next Scale-In add. `⏳ IN ZONE` when the add can fire, `⏳ waiting profit` when price is at the trigger but the position is not yet in the profit window, `🔒 LOCKED (trail armed)` once the trail has armed. |
+| **🏗️ S/R gate** | `ON (±x%)` with proximity, `PROXIMITY OFF` when the S/R Proximity Gate is switched off, or `OFF` |
+| **🧭 Confluence gate** | Only with Confluence Entry Gate on: `OK (bull/bear)` / `BLOCK (bull/bear)` / `warming` |
 | **🏗️ S/R zone** | DCA count vs max at the active S/R level (e.g. `1/2`) |
 | **🔄 S/R DirExit** | `OFF` / `ON · all` (no position) / `ARMED · 1D` (position open, watching, with the timeframe it reacts to) |
 | **🐋 Absorption** | Institutional absorption detection: `ON` / `OFF` |
-| **💰 Compound** | Compound offset: `+0.41 → 20.41 USD` |
-| **📊 True Cost** | True Cost Basis after below-entry partials, e.g. `$2,250.00 (+3.42%)`. Only visible when Allow Partial Close Below Entry is enabled. |
 | **🏦 Inst. Hours** | `FULL POWER` / `SCOUT` / `BLOCKED` with current UTC hour |
 | **🔍 Scout Thresholds** | The scout-mode requirements currently applied (only in scout mode) |
 | **🚫 Buy Gate** | `BLOCKED` in Institution Hours block mode |
@@ -2088,11 +2294,14 @@ When you enable Orderflow Mode, the Gunbot sidebar replaces classic metrics with
 | **🏦 Total Capital** | Configured capital limit for this pair |
 | **💼 Used Capital** | Actual margin committed to open positions (not notional). Accurate across all leverage modes. |
 | **📊 Capital Used (%)** | Percentage of total capital in use |
-| **🤖 Smart Capital** | `ACTIVE` / `OFF`: hard stop triggered state |
+| **🤖 Smart Capital** | `ENABLED` / `DISABLED` from your config, or `FIRED` once the hard reduction has triggered |
 | **📈 Realized P&L** | Cumulative realized profit for this pair |
 | **📉 Unrealized P&L** | Live floating PnL from the exchange |
 | **📊 PnL (ROE %)** | Return on Equity from the exchange adapter (funding-adjusted) |
 | **💰 Trading Limit / ⚡ MIMIX Active** | Effective trade size, including the MIMIX sentiment multiplier when active |
+| **📈 DCA TL Mult** | Only with DCA Trading Limit Multiplier on: current multiplier and size of the next DCA, e.g. `×1.47 → 36.75 USD (manual, DCA step 5)` |
+| **🔥 Win Streak** | Only with Win Streak Trading Limit on: winning cycles in a row and the next entry size, e.g. `3 → TL 25.00 USD` |
+| **💰 Compound** | Compound offset: `+0.41 → 20.41 USD` |
 
 ### 💸 Funding & Market
 
@@ -2115,6 +2324,22 @@ When you enable Orderflow Mode, the Gunbot sidebar replaces classic metrics with
 | **📉 Current Volume** | Current candle volume |
 | **📊 Avg Volume** | Average candle volume (used for volume gating) |
 | **📦 Total Volume** | Total traded volume for this pair |
+
+### 📈 Chart Lines
+
+While a position is open, the chart shows the levels that matter, with their labels pinned to the price scale so they stay readable:
+
+| Line | Meaning |
+| --- | --- |
+| **📍 Entry** | Your average entry from the exchange |
+| **🎯 Target Exit** | The full-close target (green). Always visible while in position, hidden while a native Take Profit is resting on the exchange. Measured from the True Cost when it is active. |
+| **🧾 TCB** | The True Cost Basis, when below-entry partials are on |
+| **🔪 Kill Stop** | Where the Kill Position hard stop fires, with `[ATR]` in ATR mode |
+| **🔪 Trail** | The Kill Position trailing level, once armed, with the peak uPnL |
+| **Next Partial / Next DCA / Next Re-Buy / Scale** | The next partial close, DCA or Scale-In trigger. A partial that is held back by the last-slice or minimum-position rules is marked as blocked. Below-entry partials are orange. |
+| **S/R levels** | Support and resistance lines, with their labels on the left edge |
+
+Buy and sell bubbles show the real fill price and quantity returned by the exchange. On Binance Futures, an order the exchange rejects draws no bubble.
 
 ---
 
@@ -2170,6 +2395,11 @@ The bot is managing an open SHORT position, automatically scaling its base size 
 | **Open Interest awareness** | None | Absolute and deviation OI Guard |
 | **Exchange-side protection** | None | Native stop and take-profit triggers on Hyperliquid (Exchange Safety Net) |
 | **Adding to winners** | None | Scale-In with per-side caps and a profit window |
+| **Growing DCA size** | DCA Trading Limit Multiplier (experimental) | DCA Trading Limit Multiplier (experimental) |
+| **Growing entry size** | Win Streak Trading Limit (experimental) | Win Streak Trading Limit (experimental) |
+| **Stop-aware DCA** | None | Kill Position DCA Guard |
+| **Trend-backed entries** | None | Confluence Entry Gate (experimental) |
+| **True Cost tracking** | None | True Cost Basis drives target, trailing and re-entries after below-entry partials |
 
 ---
 
@@ -2199,6 +2429,12 @@ The bot is managing an open SHORT position, automatically scaling its base size 
 * **Scale-In: keep Max Adds low when you run high leverage.** Every add raises your total exposure. It works best on clean, trending pairs. Remember that Scale Only After Partial Close is on by default.
 * **Leave Kill Position Trail Activation at 0 unless you know what you want.** The automatic setting guarantees a trailing kill can never close below break-even.
 * **Running several Hyperliquid pairs with AutoConfig? Use `hl_autopair`.** Its single DCA and earlier Smart Capital threshold keep the combined margin under control.
+* **Keep the Kill Position DCA Guard on.** The default of 50% stops the classic accident: a DCA that doubles the position right before the stop.
+* **Set Min Notional to your exchange minimum.** It now also protects partials and dust cleanup, not only entries. `11` on Hyperliquid.
+* **Using S/R Direction Exit with DCA?** Raise Direction Exit Max Position to 1 + your allowed DCAs + 1, otherwise the exit stops watching after the first adds.
+* **Want only the big levels to close you out?** Set Direction Exit Timeframe to `long` or `daily` and leave Strict Timeframe on.
+* **Treat the experimental features as experimental.** DCA Trading Limit Multiplier and Win Streak Trading Limit raise your exposure. Try them with a small CAPITAL first, and keep CAPITAL as your hard cap.
+* **On Hyperliquid you can rest a native Take Profit even without Kill Position.** The stop part of the Safety Net still needs Kill Position.
 
 ---
 
