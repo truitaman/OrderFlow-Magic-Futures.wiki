@@ -1398,10 +1398,6 @@ Trade Size adjusts automatically based on cumulative realized PnL. Every time a 
 * **Losing cycle:** Next entries shrink to protect capital.
 (Hard floor at 25% of base size to prevent infinite shrinking).
 
-**What changed in v1.5.16**
-* The compound offset is kept in the **pair state**, not written to `config.js`. Every config write restarted the Gunbot core, which is now gone.
-* **Shorts** are counted correctly.
-* The offset is only seeded while a position is open, never right after a close, and the closes are walked in the right order.
 * **Switching Compound Profits off resets it.** Turn it back on to start again from your base Trade Size.
 
 ### 🔥 Win Streak Trading Limit (Experimental)
