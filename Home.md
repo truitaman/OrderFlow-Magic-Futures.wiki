@@ -5,9 +5,15 @@
 
 ---
 
-## 🆕 What's New in v1.5.16
+## 🆕 What's New in v1.5.17
 
-*This documentation was refreshed in October 2026 for v1.5.16. The previous revision covered v1.5.4. The v1.5.4 highlights are kept below the new list.*
+*This documentation was refreshed in November 2026 for v1.5.17. The previous revision covered v1.5.4. The v1.5.4 highlights are kept below the new list.*
+
+**💰 New in v1.5.17**
+* **[Compound Profits grows with your capital](#compound-profits)** — the compounded profit is no longer added in full to every order. The Trade Size now grows in proportion to the profit made versus your Total Capital, the same on entries and DCA. Existing offsets keep working with the new rule.
+* **Less log noise** — a change of S/R zone is logged and applied once per change, instead of on every tick until the next re-entry.
+
+**Also in v1.5.16**
 
 **🛡️ Protection**
 * **[Kill Position DCA Guard](#-kill-position-dca-guard)** — no more adverse DCA right before the Kill Stop. If an add would leave too little room before your stop, it is skipped.
@@ -1392,12 +1398,22 @@ Some exchanges allow you to use non-USD assets as margin for Futures positions. 
 
 ### Compound Profits
 
-Trade Size adjusts automatically based on cumulative realized PnL. Every time a full cycle closes, the bot calculates the net PnL and adds it to a running offset.
+Trade Size adjusts automatically based on cumulative realized PnL. Every time a full cycle closes, the bot calculates the net PnL and adds it to a running offset: the total profit or loss of your completed cycles.
 
-* **Winning cycle:** Next entries are slightly larger.
-* **Losing cycle:** Next entries shrink to protect capital.
+**Since v1.5.17 the Trade Size grows in proportion to that profit versus your Total Capital.** If your completed cycles made +5% of your Total Capital, every order of the next cycle (entry, re-entry and DCA) is 5% bigger. If they lost 5%, every order is 5% smaller.
+
+* **Winning cycles:** every order of the next cycle is slightly larger, in line with your real return.
+* **Losing cycles:** every order shrinks the same way to protect capital.
 (Hard floor at 25% of base size to prevent infinite shrinking).
 
+**Why it changed:** before, the full offset was added to *every* order of the cycle, DCA included. A few winning cycles plus several DCAs could then use far more capital than the profit actually made. Existing offsets keep working with the new rule, so there is nothing to reset. Set **Total Capital** to your real budget for the pair, since compound now measures your return against it.
+
+> **Example:** Total Capital 400 USDT, Trade Size 20. Your closed cycles made +12 USDT (+3% of capital). Every order of the next cycle uses **20.60 USDT**, a DCA included, instead of 32 USDT with the old rule.
+
+**What changed in v1.5.16**
+* The compound offset is kept in the **pair state**, not written to `config.js`. Every config write restarted the Gunbot core, which is now gone.
+* **Shorts** are counted correctly.
+* The offset is only seeded while a position is open, never right after a close, and the closes are walked in the right order.
 * **Switching Compound Profits off resets it.** Turn it back on to start again from your base Trade Size.
 
 ### 🔥 Win Streak Trading Limit (Experimental)
@@ -1850,7 +1866,7 @@ Below are the key parameters configurable directly from the Gunbot GUI editor, o
 | **Strategy Preset** | `orderflow_scalp` | Choose a preset profile. Options: `orderflow_scalp`, `orderflow_scalp_fast`, `orderflow_institutional`, `orderflow_institutional_fast`, `hl_autopair`, `orderflow_krakenfutures_btc`, `orderflow_krakenfutures_btc_fast`, `orderflow_krakenfutures_full`, `orderflow_krakenfutures_full_fast`, `orderflow_binancefutures_btc`, `orderflow_binancefutures_btc_fast`, or `customized`. See Section 19 for a full comparison of what each preset changes. |
 | **Total Capital (USD)** | `1000` | Total **margin** budget this pair can use (not notional). Preserved across presets. For Kraken Futures with multi-collateral: set this to your total available margin value in USD. For BTC collateral presets (KF or BF): set this value in BTC — the strategy auto-converts to USD using the live BTC price. |
 | **Trade Size Per Entry (USD notional)** | `25` | Notional amount used for each individual entry. Actual margin used depends on leverage. For BTC collateral presets: set this value in BTC (e.g. 0.001) — auto-converted to USD notional. |
-| **Compound Profits** | `false` | Automatically adjusts Trade Size after each completed full close by adding/subtracting realized PnL. Hard floor at 25% of base value. |
+| **Compound Profits** | `false` | Automatically adjusts Trade Size after each completed full close, in proportion to the realized PnL versus your Total Capital, the same on entries and DCAs. Hard floor at 25% of base value. |
 | **Warmup Sampling** | `true` | Blocks new Orderflow entries until enough GA calibration samples are collected (default 180 samples, roughly 15 hours on 5m candles). Re-entries on existing positions are never blocked. |
 | **Compound Profits (Classic TA)** | `false` | Same as Compound Profits but for the classic TA entry branch. |
 | **Min Notional (USD)** | `0` | Minimum USD notional for OrderFlow entries and re-entries. With Compound on, a compounded size below it is raised to it; otherwise orders below it are blocked and logged instead of being sent to the exchange. When set, it is also the minimum size for closes and partials, and positions below it are treated as dust. A full close is never blocked. Set to your exchange minimum. Recommended `11` on Hyperliquid. `0` disables. |
@@ -2200,7 +2216,7 @@ When you enable Orderflow Mode, the Gunbot sidebar replaces classic metrics with
 
 | Tile | Description |
 | --- | --- |
-| **🌊 OrderFlow Fut 1.5.16** | Strategy version and active branch: `LONG` / `SHORT` |
+| **🌊 OrderFlow Fut 1.5.17** | Strategy version and active branch: `LONG` / `SHORT` |
 | **ROC (annualized)** | Annualized return on capital since the pair started trading |
 | **🕯️ Heikin Color** | Current Heikin Ashi candle color: `green` / `red` |
 | **🕒 Days Trading** | How many days this pair has been running |
@@ -2381,7 +2397,7 @@ The bot is managing an open SHORT position, automatically scaling its base size 
 | **Dump/Pump protection** | None | Lowers profit floor during confirmed adverse pressure |
 | **Trap protection** | None | Bull/bear trap detection |
 | **Session gating** | None | Institution Hours (scout or block) |
-| **Auto-compounding** | Compound Profits (cumulative PnL offset) | Compound Profits (cumulative PnL offset) |
+| **Auto-compounding** | Compound Profits (proportional to return on capital) | Compound Profits (proportional to return on capital) |
 | **Cross-exchange signals** | None | Signal Pair + Signal Exchange |
 | **Emergency exit** | Kill Position (USD hard stop + trailing from peak uPnL + flat TP) | Kill Position (USD hard stop + trailing from peak uPnL + flat TP) |
 | **Liquidation safety** | Liquidation Guard (percentage-based distance buffer) | Liquidation Guard (percentage-based distance buffer) |
@@ -2438,7 +2454,7 @@ The bot is managing an open SHORT position, automatically scaling its base size 
 
 > 🛒 **[Purchase Wick Magic Here](https://www.gunbot.com/devcommunity/wickmagic-futures)**
 
-🛠 *To run this strategy on Hyperliquid/dYdX, you need a valid Gunbot Defi/Unlimited license.*
+🛠 *To run this strategy on Hyperliquid/dYdX, you need a valid Gunbot Defi license.*
 
 * Upgrade to Defi from Standard License – $160 → [Purchase here](https://checkout.gunbot.com/crazymop/promoStandardToDefi)
 * Upgrade to Defi from Pro License – $70 → [Purchase here](https://checkout.gunbot.com/crazymop/promoProToDefi)
