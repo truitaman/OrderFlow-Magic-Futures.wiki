@@ -5,11 +5,14 @@
 
 ---
 
-## 🆕 What's New in v1.5.17
+## 🆕 What's New in v1.5.19
 
-*This documentation was refreshed in November 2026 for v1.5.17. The previous revision covered v1.5.4. The v1.5.4 highlights are kept below the new list.*
+*This documentation was refreshed in November 2026 for v1.5.19. The previous revision covered v1.5.4. The v1.5.4 highlights are kept below the new list.*
 
-**💰 New in v1.5.17**
+**🧲 New in v1.5.19**
+* **[Liquidation Map](#-liquidation-map-experimental-hyperliquid)** *(experimental, Hyperliquid)* — see where the nearest liquidation clusters sit above and below price, in the sidebar and as lines on the chart. A cluster close to price is highlighted with ⚠️. Observe only for now: entries, DCA and exits are not changed.
+
+**Also in v1.5.17**
 * **[Compound Profits grows with your capital](#compound-profits)** — the compounded profit is no longer added in full to every order. The Trade Size now grows in proportion to the profit made versus your Total Capital, the same on entries and DCA. Existing offsets keep working with the new rule.
 * **Less log noise** — a change of S/R zone is logged and applied once per change, instead of on every tick until the next re-entry.
 
@@ -1256,6 +1259,66 @@ On AsterDex, Open Interest is refreshed every 60 seconds, so the tiles move in s
 
 > **Tip:** the OI Guard and the Funding Rate Guard complement each other. Funding tells you which side is **paying** to keep the perp tethered to spot, Open Interest tells you **how much leveraged money** is at stake. Extreme readings on both at the same time describe a large, aggressively one-sided market that can unwind violently.
 
+
+### 🧲 Liquidation Map (Experimental, Hyperliquid)
+
+Open Interest tells you **how much** leveraged money is in the market. The Liquidation Map tells you **where** it would be forced out.
+
+**What is a liquidation cluster? (For Beginners)**
+Every leveraged position has a liquidation price: the price where the exchange closes it by force. When many positions share roughly the same liquidation price, they form a **cluster**. If price reaches that level, all those forced orders hit the market at once. That burst is what draws the long wicks you see on the chart.
+
+* **🟢 Short liquidations sit above price.** Shorts are closed with forced **buys**, so a cluster above is fuel for a squeeze up.
+* **🔴 Long liquidations sit below price.** Longs are closed with forced **sells**, so a cluster below is fuel for a flush down.
+
+Large clusters often act as **magnets**: price tends to travel to them, sweep them, and then reverse. Once a cluster has been swept it disappears from the map, because those positions no longer exist.
+
+**What the map shows**
+* The **3 nearest clusters on each side** in the sidebar, with their price, size in USD and distance from price.
+* The **2 nearest clusters on each side** as lines on the chart.
+* A cluster **close to price** turns orange with ⚠️ in the sidebar and becomes a solid, stronger line on the chart.
+* The **biggest cluster on each side** in the tooltip, even when it is further away.
+
+**How it behaves**
+* **Observe only.** In this version the map does not change entries, DCA, exits or any other decision. It is there for you to read alongside the chart.
+* **Hyperliquid only.** On other exchanges the toggle does nothing.
+* **Warm-up.** Right after start the sidebar shows `🧲 Liq Map  scanning…` for a few minutes. The map gets more complete the longer the bot runs.
+* **Survives restarts.** After a Gunbot restart the map comes back within a few minutes instead of starting from zero. While it reloads, the sidebar stays in `scanning…`.
+* **Shared and light.** All Hyperliquid pairs with the map on share one scan, so adding pairs does not multiply the load on the exchange API.
+
+**How to read it**
+* **Long positions:** a large long cluster just below price is a likely flush zone. That is where the deep wicks tend to land, so it is a level to watch for DCA and wick entries, not one to panic at.
+* **Short positions:** a large short cluster just above price is squeeze fuel. Opening a fresh short right under it means standing in front of the squeeze.
+* **Targets:** price often runs to the nearest big cluster in its direction. A target just before that cluster tends to fill more reliably than one just after it.
+
+> **Note:** a cluster is a level where liquidations **would** happen, not a guarantee that price will get there. Use it as confluence with S/R, OrderFlow and the trend, not as a signal on its own.
+
+**Liquidation Map Parameter**
+
+| Parameter | Default | Description |
+| --- | --- | --- |
+| **Liquidation Map (Hyperliquid, experimental)** | `false` | Shows the nearest liquidation clusters above and below price in the sidebar and on the chart. Observe only. Found in **Experimental & Logging**. |
+
+**Liquidation Map Sidebar**
+
+```text
+🧲 Liq Map           scanning… 24 wallets        ← warm-up, first minutes after start
+🧲 Shorts ↑1 ⚠️      94.41 · $2.18M (+2.16%)     ← orange: close to price
+🧲 Shorts ↑2         100.40 · $4.16M (+8.63%)
+🧲 Longs ↓1          89.92 · $0.06M (-2.69%)
+🧲 Longs ↓2          88.56 · $0.65M (-4.30%)
+```
+
+**Live example — Hyperliquid, USDC-SOL**
+
+```text
+Chart:   🧲 Liq Shorts ↑ $4.42M   (98.96)
+         🧲 Liq Shorts ↑ $2.18M   (94.41)
+         ── price 92.54 ──
+         🧲 Liq Longs ↓ $0.28M    (90.16)
+         🧲 Liq Longs ↓ $0.65M    (88.56)
+```
+
+Two short clusters sit above price, the closer one at about +2%, and two smaller long clusters below. Here the upside holds the bigger liquidation fuel.
 ---
 
 ## 🔹 15. Institutional Trend Mode
@@ -2203,6 +2266,7 @@ Below are the key parameters configurable directly from the Gunbot GUI editor, o
 | **DCA TL Multiplier: ATR Sensitivity (Short)** | `0` | ATR mode, Short. Disabled by default. |
 | **DCA TL Multiplier: Max Multiplier** | `3` | Hard cap for any single DCA, in multiples of the Trade Size, in both modes. |
 | **Confluence Entry Gate** | `false` | Fresh entries only open when the Confluence Score backs their side (at least Min Score and above the other side). Rebuys and DCA are not affected. See Section 15. |
+| **Liquidation Map (Hyperliquid, experimental)** | `false` | Shows the nearest liquidation clusters above and below price in the sidebar and on the chart. Observe only. See Section 14. |
 | **Win Streak Trading Limit (%)** | `0` | Each cycle closed in profit raises the next entry by this % of the Trade Size. Back to base on the first DCA or a losing close. Replaces Compound for the entry when on. `0` = off. See Section 16. |
 | **Strategy Nickname** | `Wick Magic Futures` | Display name shown in tournament and leaderboard stats. |
 
@@ -2216,7 +2280,7 @@ When you enable Orderflow Mode, the Gunbot sidebar replaces classic metrics with
 
 | Tile | Description |
 | --- | --- |
-| **🌊 OrderFlow Fut 1.5.17** | Strategy version and active branch: `LONG` / `SHORT` |
+| **🌊 OrderFlow Fut 1.5.19** | Strategy version and active branch: `LONG` / `SHORT` |
 | **ROC (annualized)** | Annualized return on capital since the pair started trading |
 | **🕯️ Heikin Color** | Current Heikin Ashi candle color: `green` / `red` |
 | **🕒 Days Trading** | How many days this pair has been running |
@@ -2328,6 +2392,9 @@ When you enable Orderflow Mode, the Gunbot sidebar replaces classic metrics with
 | **📈 Open Interest** | Coin-wide Open Interest in USD (Hyperliquid, dYdX v4, AsterDex) |
 | **📉 OI Deviation** | OI change over the configured window, e.g. `+3.2%` |
 | **🛡️ OI Guard** | `✅ OK` / `🚫 BLOCKED`. Only shown when either OI guard is enabled. |
+| **🧲 Liq Map** | `scanning…` while the Liquidation Map warms up or reloads after a restart (Hyperliquid, experimental). |
+| **🧲 Shorts ↑1..3** | Nearest short liquidation clusters above price: price · size in USD (distance). Orange with ⚠️ when close to price. |
+| **🧲 Longs ↓1..3** | Nearest long liquidation clusters below price, same format. The tooltip shows the band and the biggest cluster on each side. |
 
 ### 📦 Volume
 
@@ -2350,6 +2417,7 @@ While a position is open, the chart shows the levels that matter, with their lab
 | **🔪 Trail** | The Kill Position trailing level, once armed, with the peak uPnL |
 | **Next Partial / Next DCA / Next Re-Buy / Scale** | The next partial close, DCA or Scale-In trigger. A partial that is held back by the last-slice or minimum-position rules is marked as blocked. Below-entry partials are orange. |
 | **S/R levels** | Support and resistance lines, with their labels on the left edge |
+| **🧲 Liq Shorts ↑ / Liq Longs ↓** | The 2 nearest liquidation clusters on each side with their size in USD (Liquidation Map, Hyperliquid). Green above, red below. Solid with ⚠️ when close to price, dashed otherwise. |
 
 Buy and sell bubbles show the real fill price and quantity returned by the exchange. On Binance Futures, an order the exchange rejects draws no bubble.
 
