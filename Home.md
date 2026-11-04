@@ -1301,7 +1301,7 @@ Large clusters often act as **magnets**: price tends to travel to them, sweep th
 **Liquidation Map Sidebar**
 
 ```text
-🧲 Liq Map           scanning… 24 wallets        ← warm-up, first minutes after start
+🧲 Liq Map           scanning…                   ← warm-up, first minutes after start
 🧲 Shorts ↑1 ⚠️      94.41 · $2.18M (+2.16%)     ← orange: close to price
 🧲 Shorts ↑2         100.40 · $4.16M (+8.63%)
 🧲 Longs ↓1          89.92 · $0.06M (-2.69%)
