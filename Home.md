@@ -5,11 +5,36 @@
 
 ---
 
-## 🆕 What's New in v1.5.19
+## 🆕 What's New in v1.5.24
 
-*This documentation was refreshed in November 2026 for v1.5.19. The previous revision covered v1.5.4. The v1.5.4 highlights are kept below the new list.*
+*This documentation was refreshed in November 2026 for v1.5.24. The previous revision covered v1.5.19. Older highlights are kept below the new list.*
 
-**🧲 New in v1.5.19**
+**🧮 Risk management for the whole account (v1.5.24)**
+* **[Risk Budget](#-risk-budget--account-wide-risk-control)** — one shared daily and weekly loss budget for **all pairs on the exchange**. A fresh entry that does not fit is reduced or blocked, and the 🚦 Entry Gate tile shows `BLOCKED BY RISK BUDGET`. Exits, trailing, Kill Position and DCA are never blocked. Start in `monitor` mode to see what it would do without changing anything.
+* **[Risk Per Trade & Auto Size](#-risk-per-trade--auto-size)** — set the maximum loss per position as a % of your capital. The Kill Position hard stop becomes exactly that amount, and Auto Size sizes every entry from the pair's own volatility, so each pair risks the same. Since v1.5.24 DCA, rebuys and Scale-In of that position also take the auto entry as their base.
+* **[Kill Position ATR Timeframe](#kill-position-mode)** — the ATR behind the Kill Position stop, trail and take profit can follow the trading period, the long period or the daily candle. Wider, steadier stops for positions held for hours or days.
+
+**🏄 Built for trends and swings (v1.5.24)**
+* **[Trailing Only Full Close](#-trailing-only-full-close)** — the Kill Position trail becomes the only full close in profit. No fixed close at Minimum Profit capping your winners: it arms at Target ROE, follows the move and never closes below break-even plus fees.
+* **[Confluence Flip Exit](#-confluence-flip-exit)** — once in profit, close the position when the Confluence Score turns against it, without waiting for the OrderFlow exit signal.
+* **Wider trailing limits for swing trading** — Trailing (%) up to 10%, Max Dynamic Trail up to 15% and KP ATR Trail Distance Multiplier up to 12.
+* **[Swing recipe](#-recipe-trend--swing-setup)** with the three features together.
+
+**🛠️ Fixes and improvements since v1.5.19**
+* **Native stop counts for the Circuit Breaker** — closes by the Exchange Safety Net stop loss or take profit on Hyperliquid are now added to the daily result (Circuit Breaker and Risk Budget).
+* **Kill Position detects a rejected close on Hyperliquid** — for example with an expired API wallet. The close is retried on the next tick with a red notification, instead of waiting 10 minutes.
+* **Buy Cooldown also counts from the last partial close** — no more buying back the slice you just sold a few seconds later.
+* **Win Streak capped at 2× the Trade Size** — and changing the Trade Size sends the streak back to the base.
+* **True Cost counts the whole cycle** — profits taken by partials above entry now offset the losses of below-entry partials, fees included, and every entry, DCA and partial is booked at the real filled quantity and price.
+* **Minimum close profit includes the round-trip fees**, and **a partial never leaves dust**: if the rest would be below Min Volume to Sell, the whole position is closed instead.
+* **Higher timeframe data stays current** — the 4h candle in progress is refreshed every base candle, so Confluence, the Institutional Trend and the HTF bias see the current price.
+* **Kill Position USD fields without a cap** — Loss, Trail Distance, Take Profit and Trail Activation are plain number fields now.
+* **Kraken Futures BTC collateral trades again**, and the editor labels show BTC with the BTC collateral presets.
+* **Signal Pair on Binance, Kraken and Aster Futures** links its order book and tape correctly.
+* **Lighter and steadier** — slow exchange answers no longer freeze the pair, public trade errors on Hyperliquid and Bybit no longer flood the logs, and the strategy keeps its trade data on the newest Gunbot builds.
+* **Liquidation levels in the fill logs** — with the Liquidation Map on, every entry, DCA, partial and close line also shows the nearest cluster above and below price.
+
+**🧲 Also in v1.5.19**
 * **[Liquidation Map](#-liquidation-map-experimental-hyperliquid)** *(experimental, Hyperliquid)* — see where the nearest liquidation clusters sit above and below price, in the sidebar and as lines on the chart. A cluster close to price is highlighted with ⚠️. Observe only for now: entries, DCA and exits are not changed.
 
 **Also in v1.5.17**
@@ -602,7 +627,15 @@ threshold = multiplier × ATR × position_qty
 
 This means on a volatile pair like USDT-ZEC with a high ATR, the stop is naturally wider than on a stable pair like USDT-BTC. As volatility contracts, the stop tightens automatically. No manual tuning needed per pair.
 
-The ATR used is the one of the pair's own main candle period, and the same value drives the engine, the chart lines, the sidebar and the native stop of the Exchange Safety Net, so all of them always show the same level.
+**Which ATR? (KP ATR Timeframe, v1.5.22)** The ATR can follow one of three timeframes:
+
+| Value | Use it for |
+| --- | --- |
+| `period` | Default, same as before: the pair's own candle period (e.g. 5m). Tight stops for scalping. |
+| `long` | The long period (e.g. 4h). Wider and steadier stops for positions held for hours. |
+| `daily` | Daily candles. The widest stop, for multi-day holds. |
+
+Whatever you choose, the same value drives the engine, the chart lines, the sidebar, the DCA Guard and the native stop of the Exchange Safety Net, so all of them always show the same level.
 
 **USD and ATR together.** In ATR mode, **Kill Position Loss (USD)** still acts as a **safety floor**: the hard stop uses whichever is larger, the ATR threshold or this USD value. A quiet, low-volatility stretch can therefore never shrink your stop below the minimum you set.
 
@@ -628,7 +661,7 @@ Next day, ZEC volatility drops and ATR becomes $0.80:
 No config change needed — it adapts by itself.
 
 **Mode 1: Hard Stop (Kill Position Loss (USD))**
-Define a maximum tolerable loss in USD. If unrealized PnL drops to or below the negative of your Kill Position Loss (USD), the position is closed at market immediately. In ATR mode, this threshold is calculated dynamically from **KP ATR Hard Stop Multiplier**.
+Define a maximum tolerable loss in USD. If unrealized PnL drops to or below the negative of your Kill Position Loss (USD), the position is closed at market immediately. In ATR mode, this threshold is calculated dynamically from **KP ATR Hard Stop Multiplier**. With [Risk Per Trade %](#-risk-per-trade--auto-size) on, the hard stop is exactly your risk per trade instead (tagged `[Risk]` in the sidebar).
 
 ```text
 Enable Kill Position (uPnL Stop): true
@@ -677,6 +710,7 @@ All three modes are independent and can be combined. Hard stop and trailing run 
 * On Hyperliquid you can mirror this stop on the exchange itself with the [Exchange Safety Net](#-12-exchange-safety-net-hyperliquid).
 * A **GUI notification** fires at the moment the kill triggers, displaying the reason (hard stop, trailing stop, or take profit) and the exact PnL at close.
 * When ATR mode is active, the logs include the full formula (e.g. `2.2×ATR×qty`) for easy diagnostics.
+* **Rejected closes are retried (Hyperliquid, v1.5.21).** If the exchange rejects the close order, for example because your API wallet expired, the log shows `ORDER_REJECTED`, a red notification fires and the close is retried on the next tick. Nothing is booked (cooldown, Win Streak, Circuit Breaker) until the position is really closed. If you see it, renew your API wallet first.
 
 **Sidebar**
 
@@ -687,10 +721,55 @@ When ATR mode is active, the sidebar shows the `[ATR]` tag and the calculated th
 ```
 
 When USD mode is active: `🔪 Kill Position    $-2.10 / -$100 | Trail: peak $12.3 → stop $-37.8`
+With Risk Per Trade: `🔪 Kill Position    $-2.10 / -$20.00 [Risk] | Trail: peak $12.3 → stop $-8.7`
 When disabled: `🔪 Kill Position    OFF`
 A `⚠️` at the end of the tile means the trail activation was automatically raised to the trail distance.
 
 **Chart:** while a position is open, the chart shows a `🔪 Kill Stop` line (with an `[ATR]` tag in ATR mode) at the price where the hard stop fires, and a `🔪 Trail` line once the trailing kill is armed. See [Chart Lines](#-chart-lines).
+
+### 🏄 Trailing Only Full Close
+
+*Let the winners run. The trail decides when to leave.*
+
+**The problem:** the normal full close takes profit at **Minimum Profit to Exit** (or follows the dynamic trailing). In a choppy market that is exactly what you want. In a trending market it caps every winner: the bot closes at +1% while the move goes +8%.
+
+**What it does:** with **Trailing Only Full Close** on, the Kill Position trailing stop becomes **the only full close in profit**:
+
+* There is **no fixed full close** at Target ROE / Minimum Profit and **no dynamic trailing**.
+* The trail **arms at Target ROE** (or at your trail activation, if that is higher), then follows the peak of the move.
+* It **never closes below break-even plus fees**, so once armed the trade cannot end in a loss.
+* **Partial closes, the hard stop, S/R Direction Exit and [Confluence Flip Exit](#-confluence-flip-exit) keep working as usual.**
+
+**Requirements:** Enable Kill Position **and** Enable Trailing Stop. Without both, the switch does nothing and the normal exits stay in place.
+
+**Example — ETH Long, 1 ETH at $3,000, Target ROE 2%, ATR mode on the `long` (4h) timeframe**
+
+```text
+Kill Position:                     true
+Enable Trailing Stop:              true
+Trailing Only Full Close:          true
+Kill Position Mode:                ATR
+KP ATR Timeframe:                  long
+KP ATR Trail Distance Multiplier:  2
+Target ROE (%):                    2
+```
+
+With a 4h ATR of $40 the trail distance is 2 × $40 × 1 = **$80**.
+* At +2% (uPnL $60) the trade is at Target ROE, but the trail distance is larger, so the trail waits until uPnL reaches **$80** to arm.
+* Price runs to $3,250 (peak uPnL $250). The trail sits at $250 − $80 = **+$170**.
+* Price pulls back to $3,170: the position closes at **+$170**, almost 6%, where the fixed close would have taken 1%.
+* If instead the move stalls right after arming (peak $90), the stop never goes below break-even plus fees: the worst case is a small win, never a loss.
+
+**Viable setups**
+
+| Style | Kill Position Mode | KP ATR Timeframe | Trail Distance | Notes |
+| --- | --- | --- | --- | --- |
+| **Intraday trend** | ATR | `period` | Multiplier 2–3 | Holds minutes to hours. Keep partials on to bank part of the move. |
+| **Swing (4h)** | ATR | `long` | Multiplier 3–6 | Holds hours to days. Pair with Confluence Flip Exit. |
+| **Position (daily)** | ATR | `daily` | Multiplier 2–4 | Multi-day holds. Use low leverage, the stop is wide. |
+| **Fixed dollars** | USD | — | Trail Distance (USD) | Simple, but the same distance on every pair and in every market. |
+
+> **Tip:** in ATR mode a larger multiplier also means the trail needs more profit to arm. If you want it to arm right at Target ROE, keep the trail distance in dollars close to Target ROE in dollars.
 
 ### 🧯 Kill Position DCA Guard
 
@@ -719,7 +798,7 @@ The Circuit Breaker is a daily safety net that tracks the **accumulated realized
 This protects against cascading kills: if a pair hits Kill Position three times in a volatile day, the Circuit Breaker stops the bot from opening a fourth position that could lose even more.
 
 **How it works:**
-1. Every time a position is closed (full sell, partial sell, Kill Position or Liquidation Guard close), the real realized PnL of that close is added to the daily accumulator.
+1. Every time a position is closed (full sell, partial sell, Kill Position, Liquidation Guard close, or since v1.5.22 the native stop loss / take profit of the Exchange Safety Net), the real realized PnL of that close is added to the daily accumulator.
 2. At UTC midnight, the accumulator resets to zero automatically. The reset happens before any emergency exit of the new day is counted.
 3. If the accumulator drops below -X% of CAPITAL, all entries are blocked. Exits and trailing continue normally — the bot can still close positions to protect you, it just won't open new ones. While blocked, the 🚦 Entry Gate tile shows `BLOCKED BY CIRCUIT BREAKER`.
 
@@ -742,7 +821,128 @@ Set to `0` to disable (default).
 🚨 Circuit Breaker    $-15.00 / -$14.0 ⛔     ← entries blocked
 🚨 Circuit Breaker    $-5.20 / -$14.0          ← within limits, normal trading
 🚨 Circuit Breaker    OFF                      ← disabled (0%)
+🚨 Circuit Breaker    Account-wide             ← Risk Budget on enforce: see the Risk Budget tile
 ```
+
+The Circuit Breaker protects **one pair**. To protect the **whole account** across many pairs, use the Risk Budget below.
+
+### 🧮 Risk Budget — Account-Wide Risk Control
+
+*Nine pairs, one account, one budget.*
+
+**The problem:** with several pairs on one account, each pair only watches its own losses. Nine pairs can each stay inside their own Circuit Breaker while the account as a whole loses far more than you planned in a day.
+
+**What it does:** **Risk Budget** keeps **one shared budget per exchange** for all your pairs. Before every **fresh entry** it checks:
+
+* the account's **realized loss of the day** and **of the week**,
+* plus the **risk of every open position** on the exchange (each position's risk is its Kill Position stop),
+* plus the risk of the new entry.
+
+If the new entry fits, it opens normally. If only part of it fits, it is **reduced**. If it does not fit, it is **blocked** and the 🚦 Entry Gate tile shows `BLOCKED BY RISK BUDGET`. Profits of the day do not widen the budget.
+
+**What it never touches:** exits, trailing, Kill Position, partials and DCA are **never blocked**. It only decides about fresh entries.
+
+**Modes (Risk Budget, Futures Safety tab):**
+
+| Value | What happens |
+| --- | --- |
+| `off` | Default. Nothing changes, each pair works on its own. |
+| `monitor` | Calculates everything and logs what it **would** do (`WOULD BLOCK` / `WOULD REDUCE`), but changes nothing. The sidebar tile shows 👁. |
+| `enforce` | Entries are really reduced or blocked. |
+
+**With Risk Budget on, two existing settings change meaning:**
+* **CAPITAL** (with Risk Capital Source `fixed`) is read as the capital of **the whole account**, not of the pair. It is not added up across pairs: set the same value on every pair.
+* **Circuit Breaker — Max Daily Loss %** becomes the **daily limit of the whole account**.
+
+**Limits and resets:**
+* **Daily limit:** Max Daily Loss % of the risk capital. Resets at **00:00 UTC**.
+* **Weekly limit:** Risk — Max Weekly Loss % (optional, `0` = off). Resets on **Monday 00:00 UTC**.
+* The budget survives restarts and AutoConfig pair rotation.
+
+**Risk Capital Source:**
+
+| Value | Capital used |
+| --- | --- |
+| `fixed` | Your CAPITAL, read as the account's capital. Predictable. |
+| `wallet_equity` | Your real account equity, fixed at the start of each day and week so the limits do not shrink with the day's own losses. The budget grows and shrinks with the account. |
+| `wallet_free` | Same as `wallet_equity`, and the risk per trade also shrinks as free margin gets used: an automatic brake when many positions are open. |
+
+With the BTC collateral presets CAPITAL is always used. In the wallet modes Compound is not applied to the entry, because the size already follows the account.
+
+**Example — 4 pairs on Hyperliquid, CAPITAL 4,000 on every pair, Max Daily Loss 2%, Risk Per Trade 0.5%**
+
+```text
+Daily limit:        2% × 4,000   = $80
+Risk per position:  0.5% × 4,000 = $20
+
+Three positions open                     → open risk $60
+One of them closed today at -$5          → day realized -$5
+Room for a new entry: 80 − 5 − 60        = $15
+```
+
+The fourth pair wants to enter with $20 of risk. Only $15 fit, so the entry is **reduced** to 75% of its size. Later another position is stopped out at -$20: the room is gone and every fresh entry on the account is **blocked** until 00:00 UTC. The positions that are still open keep being managed normally.
+
+**Sidebar:**
+
+```text
+🧮 Risk Budget    D $-25 / -$80 · W $-40 / -$240 · open $60       ← enforce, within limits
+🧮 Risk Budget    👁 D $-25 / -$80 · open $60                      ← monitor mode, logs only
+🧮 Risk Budget    D $-85 / -$80 · open $40 ⛔                       ← new entries blocked on this pair
+```
+
+`D` is the account's realized result of the day, `W` of the week, `open` the risk of all open positions. Green within limits, orange from 75% of the daily limit used, red when blocked.
+
+### 🎯 Risk Per Trade & Auto Size
+
+*Risk the same amount on every trade, on every pair.*
+
+**The problem:** a fixed Trade Size risks very different amounts on a calm pair and on a volatile one. And a fixed USD stop has to be recalculated by hand every time the account grows or shrinks.
+
+**Risk Per Trade %** sets the **maximum loss per position** as a % of the risk capital. The Kill Position **hard stop becomes exactly that amount** in USD, in USD and in ATR mode. Trail and take profit keep their own settings.
+
+**Risk Auto Size** then sizes every **fresh entry** from the pair's own volatility, so that the stop at your risk per trade sits at a sensible distance:
+* **Calmer pairs** get **larger** entries, **volatile pairs** get **smaller** ones. Every pair risks the same dollars.
+* Never below **Min Notional**, never above **CAPITAL**.
+* It replaces Trading Limit, Compound and Win Streak **on the entry**.
+* **Since v1.5.24**, DCA, rebuys and Scale-In of that position take the auto entry size as their base, and their own multipliers still apply. The max loss per position stays at Risk Per Trade, so each add brings the stop closer in price. Positions opened before the update keep the Trading Limit until they close.
+* Right after a start, until enough volatility data is loaded, the entry uses your Trading Limit and the log says so.
+
+**Requirements:** Risk Budget = `enforce`, Kill Position **on**, Risk Per Trade % above 0. Add Risk Auto Size for the volatility-based size. In `monitor` mode the values are only shown.
+
+**Example — Risk Per Trade 0.5% of $4,000 = $20 per position**
+
+```text
+Pair        Volatility   Auto entry (illustrative)   Max loss
+USDC-BTC    calm         ≈ $900                      $20
+USDC-HYPE   volatile     ≈ $300                      $20
+```
+
+Both positions lose at most $20 at the Kill Stop. With a fixed Trade Size of $500 on both, the HYPE trade would risk far more than the BTC one.
+
+**Sidebar:**
+
+```text
+🎯 Risk / Trade    $20.00 · size $300               ← max loss per position and next auto entry
+🎯 Risk / Trade    $20.00 · size $300 · ×0.75       ← entry reduced to fit the Risk Budget
+```
+
+The tile turns orange if Kill Position is off: then there is no stop enforcing the risk.
+
+### ✅ Viable Risk Budget Setups
+
+| Setup | Risk Budget | Capital Source | Max Daily Loss % | Weekly Loss % | Risk Per Trade % | Auto Size | For whom |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| **1. Observe first** | `monitor` | `fixed` | 3 | 8 | 0.5 | off | Everyone, for a few days, before enforcing. Read the `WOULD BLOCK / WOULD REDUCE` lines. |
+| **2. Account brake only** | `enforce` | `fixed` | 3 | 8 | 0 | off | You keep your own Trade Size and Kill Position Loss per pair, and just want a daily and weekly cap for the account. |
+| **3. Equal risk per pair** | `enforce` | `fixed` | 2 | 6 | 0.5 | on | Several pairs with very different volatility (BTC, SOL, HYPE...). |
+| **4. Grows with the account** | `enforce` | `wallet_equity` | 2 | 6 | 0.5 | on | A dedicated account, where you want limits and sizes to follow the real balance. |
+| **5. Many pairs, automatic brake** | `enforce` | `wallet_free` | 2 | 6 | 0.25–0.5 | on | AutoConfig rotation or 10+ pairs on one account. |
+
+**Rules for every setup:**
+* **Keep Kill Position on**, so every position has a defined risk.
+* **Use the same Risk settings and the same CAPITAL on all pairs of the exchange.** The budget is shared: different values on different pairs make it hard to read.
+* Risk settings are **never changed by a preset switch**. You set them, you own them.
+* Stop loss distance stays your decision: Risk Per Trade sets how much you lose, Auto Size sets how big you enter.
 
 ---
 
@@ -1284,6 +1484,7 @@ Large clusters often act as **magnets**: price tends to travel to them, sweep th
 * **Warm-up.** Right after start the sidebar shows `🧲 Liq Map  scanning…` for a few minutes. The map gets more complete the longer the bot runs.
 * **Survives restarts.** After a Gunbot restart the map comes back within a few minutes instead of starting from zero. While it reloads, the sidebar stays in `scanning…`.
 * **Shared and light.** All Hyperliquid pairs with the map on share one scan, so adding pairs does not multiply the load on the exchange API.
+* **In the fill logs.** Every entry, DCA, partial and close log line also shows the nearest cluster above and below price at that moment, so you can check afterwards whether price respected them.
 
 **How to read it**
 * **Long positions:** a large long cluster just below price is a likely flush zone. That is where the deep wicks tend to land, so it is a level to watch for DCA and wick entries, not one to panic at.
@@ -1432,6 +1633,53 @@ Institutional Trend is a direction selector, not an entry gate. That means a SHO
 
 The two numbers are the bull and the bear score.
 
+### 🧭 Confluence Flip Exit
+
+*For a trend follower, the trend turning is the exit signal.*
+
+**Confluence Flip Exit** (Profit Taking Settings tab, Orderflow Mode, off by default) closes the position **once it is at or above Target ROE** when the **Confluence Score turns against it**: the opposite side reaches Confluence Min Score and leads. It does not wait for the OrderFlow exit signal.
+
+* Only closes **in profit** (at or above Target ROE, measured from the True Cost when it is active). In loss it does nothing: that is the job of the hard stop and S/R Direction Exit.
+* Works with **any Institutional Trend engine**. It uses the Confluence settings of the *Trend & Direction* tab.
+* Works together with **Trailing Only Full Close**: whichever comes first closes the trade. The trail protects the profit on a pullback, the flip exit takes you out when the trend itself turns.
+* The log shows `🧭 CONFLUENCE_FLIP_EXIT` with both scores when it fires.
+
+**Example — SOL Short at Target ROE**
+
+```text
+Bull / Bear score before:   2.0 / 6.5     ← trend backs the short, hold
+Bull / Bear score now:      5.5 / 4.0     ← bull side reached Min Score 5 and leads → close
+```
+
+### 🧪 Recipe: Trend & Swing Setup
+
+Trailing Only Full Close, Confluence Flip Exit and the wider trailing limits were built to work together. A starting point for 4h swings on major pairs (BTC, ETH, SOL):
+
+```text
+Preset:                             orderflow_institutional
+Institutional Trend Engine:         confluence
+Institutional Trend Timeframe:      long
+Target ROE (%):                     2
+Kill Position:                      true
+Enable Trailing Stop:               true
+Trailing Only Full Close:           true
+Kill Position Mode:                 ATR
+KP ATR Timeframe:                   long
+KP ATR Hard Stop Multiplier:        3
+KP ATR Trail Distance Multiplier:   3
+Confluence Flip Exit:               true
+Leverage:                           2–3
+```
+
+* **Entry:** OrderFlow as usual, direction from Confluence.
+* **Exit in profit:** the trail on a pullback, or the flip exit when the trend turns, whichever comes first. Partials keep banking part of the move.
+* **Exit in loss:** the hard stop, or S/R Direction Exit if you use it.
+* Add **Risk Per Trade %** with Risk Budget on `enforce` to make the stop a fixed % of your account.
+
+**Prefer to keep the classic exits but with more room?** Leave Trailing Only Full Close off and raise **Trailing (%)** to 2–4 and **Max Dynamic Trail (%)** to 6–10. The editor now allows up to 10% and 15%.
+
+> Swing settings hold positions for hours or days: funding is paid on every settlement. Keep an eye on the 💸 Funding Rate tile and consider the Funding Rate Guard.
+
 ---
 
 ## 🔹 16. Futures Margin & Compound Profits
@@ -1489,7 +1737,7 @@ Trade Size adjusts automatically based on cumulative realized PnL. Every time a 
 * The **first DCA** of a cycle or a **losing close** (Kill Position, Liquidation Guard, stop) sends it back to the base Trade Size. After a DCA it can step up again on the next profitable close.
 * Only the **entry** grows. DCA and re-buys keep their normal size.
 * Long and short keep their own streak.
-* There is no separate maximum: **CAPITAL** caps the exposure.
+* **Capped at 2× the Trade Size** (v1.5.24). Changing the Trade Size sends the streak back to the base. **CAPITAL** still caps the exposure.
 * When it is on, it **replaces Compound Profits** for the entry size.
 
 ```text
@@ -1621,7 +1869,10 @@ When **Allow Partial Close Below Entry** is on and a True Cost is being tracked,
 
 * The True Cost is kept in the **pair state** and is **never written to `config.js`** (every config write used to restart the Gunbot core).
 * On a **first entry** it starts from the **exchange entry price**, so a stale value from an older cycle can never leak in.
-* When the position grows (DCA, Scale-In), the new size is added at market price. Right after a partial, a stale position update from the exchange is ignored, so the True Cost stays exactly where the partial left it.
+* When the position grows (DCA, Scale-In), the new size is added at its **real filled quantity and price**, taken from the exchange's own order history. Right after a partial, a stale position update from the exchange is ignored, so the True Cost stays exactly where the partial left it.
+* **The whole cycle counts (v1.5.19+).** Every partial updates the True Cost with what it really earned or lost, fees included. Profits taken by partials above entry offset the losses of below-entry partials, so the True Cost does not sit higher than needed to close the cycle at zero. It never goes better than the exchange entry.
+* **No phantom lots.** If Gunbot stores the same order twice after a restart, it is read only once.
+* **No dust.** A partial that would leave less than Min Volume to Sell closes the whole position instead, as a normal full close.
 * It survives Gunbot's own state reverts and restarts.
 * On full position close, it resets automatically.
 
@@ -1947,7 +2198,7 @@ Below are the key parameters configurable directly from the Gunbot GUI editor, o
 | **Open Positions Enabled** | `true` | Allow or disable opening new positions and increasing existing ones. |
 | **Close Positions Enabled** | `true` | Allow or disable closing positions. |
 | **Stop After Full Close** | `false` | After the position is fully closed, don't open a new one. |
-| **Entry Cooldown (candles)** | `3` | Minimum number of candles to wait between any two entries. |
+| **Entry Cooldown (candles)** | `3` | Minimum number of candles to wait between any two entries. Since v1.5.24 it also counts from the last partial close, so a slice is not bought back right after it was sold. |
 
 ### Trend & Direction
 
@@ -1979,17 +2230,24 @@ Below are the key parameters configurable directly from the Gunbot GUI editor, o
 | **Keep Min Value (USD notional)** | `0` | Minimum position notional to preserve. |
 | **Enable Kill Position (uPnL Stop)** | `false` | Master switch for the USD-based emergency exit. Closes the entire position at market if uPnL hits the configured threshold. Runs before all other logic on every tick. |
 | **Enable Trailing Stop** | `false` | Activates trailing mode. Tracks the peak uPnL reached during the position. Fires if uPnL drops more than Trail Distance below that peak. Only arms once profit reaches the Trail Activation level, and never closes below break-even. Hard stop remains active in parallel. |
-| **Kill Position Loss (USD)** | `100` | Maximum tolerable loss in USD. Closes position immediately if unrealized PnL (funding-adjusted, from exchange) drops to or below -$X. In ATR mode it acts as a safety floor: the stop uses whichever is larger, this value or the ATR threshold. Range: 10–1000. |
-| **Trail Distance (USD)** | `50` | Trail distance in USD from peak uPnL. Example: peak was +$200, trail is $50 → kill fires at +$150 uPnL. Range: 5–500. |
-| **Kill Position Take Profit (USD)** | `0` | Flat USD take profit target. If unrealized PnL reaches +$X the position closes immediately. Set to 0 to disable. Independent of ROE trailing — ideal for small entries where a fixed dollar target makes more sense than a percentage. Range: 0–1000. |
+| **Kill Position Loss (USD)** | `100` | Maximum tolerable loss in USD. Closes position immediately if unrealized PnL (funding-adjusted, from exchange) drops to or below -$X. In ATR mode it acts as a safety floor: the stop uses whichever is larger, this value or the ATR threshold. Replaced by Risk Per Trade % when that is on. Any value. |
+| **Trail Distance (USD)** | `50` | Trail distance in USD from peak uPnL. Example: peak was +$200, trail is $50 → kill fires at +$150 uPnL. Any value. |
+| **Kill Position Take Profit (USD)** | `0` | Flat USD take profit target. If unrealized PnL reaches +$X the position closes immediately. Set to 0 to disable. Independent of ROE trailing — ideal for small entries where a fixed dollar target makes more sense than a percentage. Any value. |
 | **Kill Position Mode** | `USD` | `USD` = fixed dollar thresholds (classic). `ATR` = dynamic thresholds that scale with volatility and position size. In ATR mode, stop/trail/TP are computed as multiplier × ATR × position_qty, auto-adjusting per pair and market conditions. |
 | **KP ATR Hard Stop Multiplier** | `2.2` | ATR mode only. Hard stop distance = this × ATR × position_qty. Higher = wider stop. Example: 2.2 × ATR of $1.50 × 10 qty = -$33 kill threshold. Range: 0.5–5. |
-| **KP ATR Trail Distance Multiplier** | `1.4` | ATR mode only. Trail distance from peak uPnL = this × ATR × position_qty. Lower = tighter trail. Range: 0.2–4. |
+| **KP ATR Timeframe** | `period` | ATR mode only. Timeframe of the ATR used by Kill Position: `period` (default, the pair's candle period), `long` or `daily`. Longer = wider, steadier stops for positions held longer. |
+| **KP ATR Trail Distance Multiplier** | `1.4` | ATR mode only. Trail distance from peak uPnL = this × ATR × position_qty. Lower = tighter trail. Range: 0.2–12. |
 | **KP ATR Take Profit Multiplier** | `0` | ATR mode only. Take profit = this × ATR × position_qty. Set to 0 to disable. Example: 3.0 × ATR of $1.50 × 10 qty = +$45 TP. Range: 0–6. |
 | **KP Trail Activation (USD)** | `0` | USD mode only. The trail only arms once uPnL reaches this value. `0` = automatic: set to the trail distance, so the earliest exit is break-even and never a loss. Values below the trail distance are raised to it. Set above the trail distance for a profit-only exit. |
 | **KP ATR Trail Activation Multiplier** | `0` | ATR mode only. The trail only arms once uPnL reaches this × ATR × position quantity. `0` = automatic (same as the Trail Distance Multiplier). Set higher for a profit-only exit. Scales with volatility and position size. |
+| **Trailing Only Full Close** | `false` | Needs Kill Position and Enable Trailing Stop. The Kill Position trail becomes the only full close in profit: no fixed close at Target ROE / Minimum Profit and no dynamic trailing. Arms at Target ROE, never closes below break-even plus fees. See Section 10. |
 | **Kill Position DCA Guard (%)** | `50` | Only when Kill Position is enabled. Skips an adverse OrderFlow re-entry (DCA) if, after the add, less than this % of your Kill Position loss would be left before the Kill Stop. Works in USD and ATR mode. Scale-In adds are not affected. `0` disables. Range: 0–90. |
-| **Circuit Breaker — Max Daily Loss %** | `0` | Daily realized PnL circuit breaker. If accumulated realized losses for the day exceed this % of CAPITAL, all new entries (OF and TA) are blocked until UTC midnight. Set to 0 to disable. Example: 3.5 means stop opening new positions after losing 3.5% of your CAPITAL in one day. Range: 0–20. |
+| **Circuit Breaker — Max Daily Loss %** | `0` | Daily realized PnL circuit breaker. If accumulated realized losses for the day exceed this % of CAPITAL, all new entries (OF and TA) are blocked until UTC midnight. Set to 0 to disable. Example: 3.5 means stop opening new positions after losing 3.5% of your CAPITAL in one day. With Risk Budget on, it is the daily limit of the whole account. Range: 0–20. |
+| **Risk Budget (Account-Wide)** | `off` | `off`, `monitor` (logs only) or `enforce`. One shared daily and weekly loss budget for all pairs on the exchange. Fresh entries that do not fit are reduced or blocked; exits, trailing, Kill Position and DCA never are. See Section 10. |
+| **Risk Capital Source** | `fixed` | `fixed` = CAPITAL, read as the account's capital (not added up across pairs). `wallet_equity` = real account equity, fixed at the start of each day and week. `wallet_free` = same, and the risk per trade shrinks as free margin is used. |
+| **Risk Per Trade %** | `0` | Max loss per position as % of the risk capital. With Risk Budget on enforce, the Kill Position hard stop is exactly this amount. Requires Kill Position on. `0` = off. Range: 0–10. |
+| **Risk Auto Size** | `false` | Needs Risk Per Trade % above 0 and Risk Budget on enforce. Sizes every fresh entry from the pair's volatility so each pair risks the same. DCA, rebuys and Scale-In use the auto entry as their base. Never below Min Notional, never above CAPITAL. |
+| **Risk — Max Weekly Loss %** | `0` | Account-wide weekly loss limit as % of the risk capital. Blocks new entries on all pairs until Monday 00:00 UTC. `0` = off. Range: 0–50. |
 
 ### Exchange Safety Net (Hyperliquid)
 
@@ -2115,6 +2373,7 @@ Below are the key parameters configurable directly from the Gunbot GUI editor, o
 | **Profit Target Mode** | `price` | How profit targets are calculated: `price` (percentage from break-even) or `roe` (return on equity / margin). |
 | **Minimum Profit to Exit (%)** | `0.9` | Minimum profit % required before any full close is allowed. |
 | **Trailing Exit Min Profit (%)** | `0.5` | Minimum move from your average entry that a trailing exit needs before it may fire. `0` keeps the default fee-based floor. Does not affect the full profit target. |
+| **Confluence Flip Exit** | `false` | Orderflow Mode. Once the position is at or above Target ROE, closes it when the Confluence Score turns against it. Works with Trailing Only Full Close. See Section 15. |
 | **Target ROE (%)** | `1.2` | Profit target before taking profit. Trailing activates here. |
 | **Partial Close Min ROE (%)** | `0.7` | Minimum profit % required to allow a partial position close. |
 | **Require HA Color Flip to Exit** | `false` | Require Heikin Ashi candle color change confirmation before full close. |
@@ -2141,9 +2400,9 @@ Below are the key parameters configurable directly from the Gunbot GUI editor, o
 
 | Parameter | Default | Description |
 | --- | --- | --- |
-| **Trailing (%)** | `0.5` | Dynamic trailing stop that captures best achievable profit. Range: 0–3%. |
+| **Trailing (%)** | `0.5` | Dynamic trailing stop that captures best achievable profit. Range: 0–10%. |
 | **Min Dynamic Trail (%)** | `0.3` | Minimum trailing distance. Range: 0–10%. |
-| **Max Dynamic Trail (%)** | `2` | Maximum trailing distance. Range: 0.2–5%. |
+| **Max Dynamic Trail (%)** | `2` | Maximum trailing distance. Range: 0.2–15%. |
 | **Minimal Trailing** | `0.2` | Tighter trailing % for high-volatility situations. Range: 0.05–1%. |
 | **Enable Elastic Trailing** | `true` | Recalculate trailing stop based on volatility, volume and other metrics. |
 | **Detailed Trailing Logs** | `false` | Enable verbose trailing diagnostics in console. |
@@ -2267,7 +2526,7 @@ Below are the key parameters configurable directly from the Gunbot GUI editor, o
 | **DCA TL Multiplier: Max Multiplier** | `3` | Hard cap for any single DCA, in multiples of the Trade Size, in both modes. |
 | **Confluence Entry Gate** | `false` | Fresh entries only open when the Confluence Score backs their side (at least Min Score and above the other side). Rebuys and DCA are not affected. See Section 15. |
 | **Liquidation Map (Hyperliquid, experimental)** | `false` | Shows the nearest liquidation clusters above and below price in the sidebar and on the chart. Observe only. See Section 14. |
-| **Win Streak Trading Limit (%)** | `0` | Each cycle closed in profit raises the next entry by this % of the Trade Size. Back to base on the first DCA or a losing close. Replaces Compound for the entry when on. `0` = off. See Section 16. |
+| **Win Streak Trading Limit (%)** | `0` | Each cycle closed in profit raises the next entry by this % of the Trade Size, up to 2× the Trade Size. Back to base on the first DCA, a losing close or a change of Trade Size. Replaces Compound for the entry when on. `0` = off. See Section 16. |
 | **Strategy Nickname** | `Wick Magic Futures` | Display name shown in tournament and leaderboard stats. |
 
 ---
@@ -2280,7 +2539,7 @@ When you enable Orderflow Mode, the Gunbot sidebar replaces classic metrics with
 
 | Tile | Description |
 | --- | --- |
-| **🌊 OrderFlow Fut 1.5.19** | Strategy version and active branch: `LONG` / `SHORT` |
+| **🌊 OrderFlow Fut 1.5.24** | Strategy version and active branch: `LONG` / `SHORT` |
 | **ROC (annualized)** | Annualized return on capital since the pair started trading |
 | **🕯️ Heikin Color** | Current Heikin Ashi candle color: `green` / `red` |
 | **🕒 Days Trading** | How many days this pair has been running |
@@ -2303,8 +2562,10 @@ When you enable Orderflow Mode, the Gunbot sidebar replaces classic metrics with
 | --- | --- |
 | **🪢 Rekt Liq. Price** | Liquidation price from the exchange and the current distance to it |
 | **🛡️ Liq. Limit** | Current distance vs your configured buffer, and the price at which the bot will close. Example: `35.4% / 20% → 3,730.10`. Red when inside the danger zone. |
-| **🔪 Kill Position** | `OFF`, or current uPnL vs kill threshold, with take-profit and trail info. `[ATR]` tag in ATR mode. A `⚠️` marker means the trail activation was automatically raised to the trail distance. |
-| **🚨 Circuit Breaker** | `OFF` / `$-5.20 / -$14.0` (within limits) / `$-15.00 / -$14.0 ⛔` (entries blocked). Resets at UTC midnight. |
+| **🔪 Kill Position** | `OFF`, or current uPnL vs kill threshold, with take-profit and trail info. `[ATR]` tag in ATR mode, `[Risk]` when the stop comes from Risk Per Trade %. A `⚠️` marker means the trail activation was automatically raised to the trail distance. |
+| **🧮 Risk Budget** | Only with Risk Budget on. The account's realized result of the day (`D`) and week (`W`) vs their limits, and the risk of all open positions (`open`). `👁` = monitor mode, `⛔` = new entries blocked on this pair. |
+| **🎯 Risk / Trade** | Only with Risk Per Trade % above 0. Max loss per position, the auto entry size and `×0.75`-style reduction when the Risk Budget trims the entry. Orange if Kill Position is off. |
+| **🚨 Circuit Breaker** | `OFF` / `$-5.20 / -$14.0` (within limits) / `$-15.00 / -$14.0 ⛔` (entries blocked) / `Account-wide` (Risk Budget on enforce). Resets at UTC midnight. |
 | **🛟 Native SL/TP** | State of the Exchange Safety Net on Hyperliquid: `OFF`, `no position`, `KILL_POSITION_OFF`, or the resting trigger levels with distance to price, e.g. `SL 2260.0000 (9.60%) / TP off`. `SL off` means Kill Position is off and only the take profit rests. |
 
 ### 🚪 Exit & Trailing
@@ -2515,6 +2776,11 @@ The bot is managing an open SHORT position, automatically scaling its base size 
 * **Want only the big levels to close you out?** Set Direction Exit Timeframe to `long` or `daily` and leave Strict Timeframe on.
 * **Treat the experimental features as experimental.** DCA Trading Limit Multiplier and Win Streak Trading Limit raise your exposure. Try them with a small CAPITAL first, and keep CAPITAL as your hard cap.
 * **On Hyperliquid you can rest a native Take Profit even without Kill Position.** The stop part of the Safety Net still needs Kill Position.
+* **Running more than two pairs on one account? Turn on the Risk Budget.** Start with `monitor` for a few days, read the `WOULD BLOCK / WOULD REDUCE` lines, then switch to `enforce`. Use the same Risk settings and CAPITAL on every pair of the exchange.
+* **Risk Per Trade between 0.25% and 1%.** With a daily limit of 2–3%, that leaves room for several stopped trades before the account stops for the day.
+* **Trailing Only Full Close is for trending markets.** In a range, the fixed close at Minimum Profit takes more small wins. Try it on one pair first and compare.
+* **Swing settings pay funding.** A position held for days pays (or receives) funding at every settlement. Check the funding tile before you switch a pair to the swing recipe.
+* **See `ORDER_REJECTED` on Hyperliquid?** Your API wallet has probably expired. Renew it in Hyperliquid (More → API), put the new key in Gunbot and restart.
 
 ---
 
@@ -2524,7 +2790,7 @@ The bot is managing an open SHORT position, automatically scaling its base size 
 
 🛠 *To run this strategy on Hyperliquid/dYdX, you need a valid Gunbot Defi license.*
 
-* Upgrade to Defi from Standard License – $160 → [Purchase here](https://checkout.gunbot.com/crazymop/promoStandardToDefi)
-* Upgrade to Defi from Pro License – $70 → [Purchase here](https://checkout.gunbot.com/crazymop/promoProToDefi)
+* Upgrade to Defi from Standard License – $300 → [Purchase here](https://checkout.gunbot.com/crazymop/promoStandardToDefi)
+* Upgrade to Defi from Pro License – $100 → [Purchase here](https://checkout.gunbot.com/crazymop/promoProToDefi)
 
-🔑 Grab Gunbot Defi at [gunbot.com](https://checkout.gunbot.com/crazymop/ultimate)
+🔑 Grab Gunbot Unlimited Subscription at [gunbot.com](https://checkout.gunbot.com/crazymop/unlimitedMonthly)
