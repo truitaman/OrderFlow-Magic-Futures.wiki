@@ -5,16 +5,16 @@
 
 ---
 
-## 🆕 What's New in v1.5.24
+## 🆕 What's New in v1.5.25
 
-*This documentation was refreshed in November 2026 for v1.5.24. The previous revision covered v1.5.19. Older highlights are kept below the new list.*
+*This documentation was refreshed in November 2026 for v1.5.25. The previous revision covered v1.5.19. Older highlights are kept below the new list.*
 
-**🧮 Risk management for the whole account (v1.5.24)**
+**🧮 Risk management for the whole account (v1.5.25)**
 * **[Risk Budget](#-risk-budget--account-wide-risk-control)** — one shared daily and weekly loss budget for **all pairs on the exchange**. A fresh entry that does not fit is reduced or blocked, and the 🚦 Entry Gate tile shows `BLOCKED BY RISK BUDGET`. Exits, trailing, Kill Position and DCA are never blocked. Start in `monitor` mode to see what it would do without changing anything.
-* **[Risk Per Trade & Auto Size](#-risk-per-trade--auto-size)** — set the maximum loss per position as a % of your capital. The Kill Position hard stop becomes exactly that amount, and Auto Size sizes every entry from the pair's own volatility, so each pair risks the same. Since v1.5.24 DCA, rebuys and Scale-In of that position also take the auto entry as their base.
+* **[Risk Per Trade & Auto Size](#-risk-per-trade--auto-size)** — set the maximum loss per position as a % of your capital. The Kill Position hard stop becomes exactly that amount, and Auto Size sizes every entry from the pair's own volatility, so each pair risks the same. Since v1.5.25 DCA, rebuys and Scale-In of that position also take the auto entry as their base.
 * **[Kill Position ATR Timeframe](#kill-position-mode)** — the ATR behind the Kill Position stop, trail and take profit can follow the trading period, the long period or the daily candle. Wider, steadier stops for positions held for hours or days.
 
-**🏄 Built for trends and swings (v1.5.24)**
+**🏄 Built for trends and swings (v1.5.25)**
 * **[Trailing Only Full Close](#-trailing-only-full-close)** — the Kill Position trail becomes the only full close in profit. No fixed close at Minimum Profit capping your winners: it arms at Target ROE, follows the move and never closes below break-even plus fees.
 * **[Confluence Flip Exit](#-confluence-flip-exit)** — once in profit, close the position when the Confluence Score turns against it, without waiting for the OrderFlow exit signal.
 * **Wider trailing limits for swing trading** — Trailing (%) up to 10%, Max Dynamic Trail up to 15% and KP ATR Trail Distance Multiplier up to 12.
@@ -904,7 +904,7 @@ The fourth pair wants to enter with $20 of risk. Only $15 fit, so the entry is *
 * **Calmer pairs** get **larger** entries, **volatile pairs** get **smaller** ones. Every pair risks the same dollars.
 * Never below **Min Notional**, never above **CAPITAL**.
 * It replaces Trading Limit, Compound and Win Streak **on the entry**.
-* **Since v1.5.24**, DCA, rebuys and Scale-In of that position take the auto entry size as their base, and their own multipliers still apply. The max loss per position stays at Risk Per Trade, so each add brings the stop closer in price. Positions opened before the update keep the Trading Limit until they close.
+* **Since v1.5.25**, DCA, rebuys and Scale-In of that position take the auto entry size as their base, and their own multipliers still apply. The max loss per position stays at Risk Per Trade, so each add brings the stop closer in price. Positions opened before the update keep the Trading Limit until they close.
 * Right after a start, until enough volatility data is loaded, the entry uses your Trading Limit and the log says so.
 
 **Requirements:** Risk Budget = `enforce`, Kill Position **on**, Risk Per Trade % above 0. Add Risk Auto Size for the volatility-based size. In `monitor` mode the values are only shown.
@@ -1737,7 +1737,7 @@ Trade Size adjusts automatically based on cumulative realized PnL. Every time a 
 * The **first DCA** of a cycle or a **losing close** (Kill Position, Liquidation Guard, stop) sends it back to the base Trade Size. After a DCA it can step up again on the next profitable close.
 * Only the **entry** grows. DCA and re-buys keep their normal size.
 * Long and short keep their own streak.
-* **Capped at 2× the Trade Size** (v1.5.24). Changing the Trade Size sends the streak back to the base. **CAPITAL** still caps the exposure.
+* **Capped at 2× the Trade Size** (v1.5.25). Changing the Trade Size sends the streak back to the base. **CAPITAL** still caps the exposure.
 * When it is on, it **replaces Compound Profits** for the entry size.
 
 ```text
@@ -2198,7 +2198,7 @@ Below are the key parameters configurable directly from the Gunbot GUI editor, o
 | **Open Positions Enabled** | `true` | Allow or disable opening new positions and increasing existing ones. |
 | **Close Positions Enabled** | `true` | Allow or disable closing positions. |
 | **Stop After Full Close** | `false` | After the position is fully closed, don't open a new one. |
-| **Entry Cooldown (candles)** | `3` | Minimum number of candles to wait between any two entries. Since v1.5.24 it also counts from the last partial close, so a slice is not bought back right after it was sold. |
+| **Entry Cooldown (candles)** | `3` | Minimum number of candles to wait between any two entries. Since v1.5.25 it also counts from the last partial close, so a slice is not bought back right after it was sold. |
 
 ### Trend & Direction
 
@@ -2539,7 +2539,7 @@ When you enable Orderflow Mode, the Gunbot sidebar replaces classic metrics with
 
 | Tile | Description |
 | --- | --- |
-| **🌊 OrderFlow Fut 1.5.24** | Strategy version and active branch: `LONG` / `SHORT` |
+| **🌊 OrderFlow Fut 1.5.25** | Strategy version and active branch: `LONG` / `SHORT` |
 | **ROC (annualized)** | Annualized return on capital since the pair started trading |
 | **🕯️ Heikin Color** | Current Heikin Ashi candle color: `green` / `red` |
 | **🕒 Days Trading** | How many days this pair has been running |
