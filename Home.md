@@ -10,9 +10,9 @@
 *This documentation was refreshed in December 2026 for v1.5.28. The previous revision covered v1.5.25. Older highlights are kept below the new list.*
 
 **💸 Funding now counts in your profit (v1.5.28)**
-* **[Funding paid is recovered at the close](#-funding-paid-is-recovered-at-the-close-v1528)**: a position held for hours or days pays funding. The close in profit (Minimum Profit, Gain and trailing) now also covers the funding paid since the position opened, so a "profitable" close no longer ends as a net loss. Funding received never makes the close earlier, and the stop loss does not change. Hyperliquid, dYdX v4 and AsterDex.
+* **[Funding paid is recovered at the close](#-funding-paid-is-recovered-at-the-close-v1528)**: a position held for hours or days pays funding. The close in profit (Minimum Profit, Gain and trailing) now also covers the funding paid since the position opened, so a "profitable" close no longer ends as a net loss. Funding received never makes the close earlier, and the stop loss does not change. Hyperliquid, dYdX v4, AsterDex and Binance Futures.
 * **Hyperliquid funding direction fixed**: funding paid was counted as a gain and funding received as a cost. The profit now subtracts what you paid and adds what you received, and the `📊 Cum. Funding` tile shows paid in red and received in green.
-* **Binance Futures funding in the log**: the real funding paid or received since the position opened is written to the log as `[BN_FUNDING]`. Information only for now: the close does not use it yet on Binance.
+* **Binance Futures funding**: the real funding paid or received since the position opened is now read from Binance. It is recovered at the close like on the other exchanges, and the sidebar shows `📊 Cum. Funding` on Binance too (needs your API key in Gunbot).
 
 **🎯 Better timing for entries and adds (experimental)**
 * **[Shadow Entry](#-shadow-entry-experimental)**: waits for a better price before a new entry, so shorts open nearer the top and longs nearer the bottom. Fewer entries.
@@ -1267,9 +1267,10 @@ Wick Magic Futures v1.2.7 adds **native, real-time Funding Rate monitoring** for
 **For Binance Futures**:
 
 ```text
-📌 Mark Price         87.43
-💸 Funding Rate       +0.0047% / 8h   (green = positive, longs pay)
-⏰ Next Funding       7h 40m
+📌 Mark Price         47,563.9
+💸 Funding Rate       +0.0015%        (green = positive, longs pay)
+📊 Cum. Funding       +0.1084 USDT    (green = received, needs your API key in Gunbot)
+⏰ Next Funding       6h 36m
 
 ```
 
@@ -1298,7 +1299,7 @@ Wick Magic Futures v1.2.7 adds **native, real-time Funding Rate monitoring** for
 🟢 Green — Positive rate. The perp trades above spot: longs pay shorts.
 🔴 Red — Negative rate. The perp trades below spot: shorts pay longs.
 
-> **Note on Cumulative Funding:** Hyperliquid and dYdX v4 expose the cumulative funding paid/received **since the current position was opened**. This is displayed in the sidebar as `Cum. Funding` and shows whether funding has been a net positive or negative contributor to your position PnL: **red = paid, green = received**. On Binance Futures the tile is not shown; since v1.5.28 the real funding since the open is written to the log as `[BN_FUNDING]` instead (information only, it needs your API key in Gunbot). AsterDex reports the **real** cumulative funding from its income history, which requires your API keys to be set up in Gunbot.
+> **Note on Cumulative Funding:** Hyperliquid and dYdX v4 expose the cumulative funding paid/received **since the current position was opened**. This is displayed in the sidebar as `Cum. Funding` and shows whether funding has been a net positive or negative contributor to your position PnL: **red = paid, green = received**. On Binance Futures the real funding since the open is read from Binance's own records and shown in the same tile (it needs your API key in Gunbot). AsterDex reports the **real** cumulative funding from its income history, which requires your API keys to be set up in Gunbot.
 
 ### 💸 Funding Paid Is Recovered at the Close (v1.5.28)
 
@@ -1311,7 +1312,7 @@ Wick Magic Futures v1.2.7 adds **native, real-time Funding Rate monitoring** for
 * **Funding received** never makes the close earlier. It simply stays in your pocket.
 * The **stop loss does not change**: Kill Position and the other protections work exactly as before.
 * **Automatic**, nothing to configure.
-* Works on **Hyperliquid**, **dYdX v4** and **AsterDex** (AsterDex needs your API keys in Gunbot). A Gunbot restart keeps counting from the open. Binance, Kraken and BYDFi do not report funding per position yet, so there the close works as before.
+* Works on **Hyperliquid**, **dYdX v4**, **AsterDex** and **Binance Futures** (AsterDex and Binance need your API keys in Gunbot). A Gunbot restart keeps counting from the open. Kraken Futures and BYDFi do not report funding per position yet, so there the close works as before.
 
 **Example — ETH long held for 3 days**
 
@@ -1323,6 +1324,19 @@ Close target now         +$16 on price  →  +$10 left after the $6 of funding
 ```
 
 Without this, the position would have closed at +$10 on price and kept only $4 after funding.
+
+**Real example — Binance Futures, December 2026**
+
+```text
+USDT-BTC  SHORT   📊 Cum. Funding  +0.1084 USDT  (green)  ← received: the close target does not change
+USDT-AAVE LONG    📊 Cum. Funding  -0.2044 USDT  (red)    ← paid: the close waits for $0.20 more on price
+```
+
+The log confirms it once after each funding payment:
+
+```text
+[BN_FUNDING] 💰 USDT-AAVE LONG | funding since 2026-12-10T14:24 = -0.2044 USDT (6 events, + = received, - = paid) | used in profit close
+```
 
 > **Tip:** if you hold positions for days, check the `📊 Cum. Funding` tile. A red value tells you how much the close still has to recover.
 
@@ -2780,7 +2794,7 @@ When you enable Orderflow Mode, the Gunbot sidebar replaces classic metrics with
 | --- | --- |
 | **📌 Mark Price** | Live mark price from the exchange (**Oracle Price** on dYdX v4) |
 | **💸 Funding Rate** | Live funding rate per settlement period. 🟢 Green = positive (longs pay shorts). 🔴 Red = negative (shorts pay longs). On AsterDex the tile also shows the symbol's settlement interval. |
-| **📊 Cum. Funding** | Cumulative funding since the position opened (Hyperliquid, dYdX v4 and AsterDex). Red = paid, green = received. Funding paid is recovered by the close in profit (v1.5.28). |
+| **📊 Cum. Funding** | Cumulative funding since the position opened (Hyperliquid, dYdX v4, AsterDex and Binance Futures). Red = paid, green = received. Funding paid is recovered by the close in profit (v1.5.28). |
 | **🔮 Next Funding Est.** | Predicted next period funding rate (Kraken Futures only) |
 | **⏰ Next Funding** | Countdown to the next funding settlement |
 | **🛡️ Funding Guard** | `✅ OK (44.0% RECV)` / `🚫 BLOCKED (342.0% PAY)`: current annualized rate and whether your side pays (`PAY`) or receives (`RECV`). Only shown when the guard is enabled. |
@@ -2917,7 +2931,7 @@ The bot is managing an open SHORT position, automatically scaling its base size 
 * **See `ORDER_REJECTED` on Hyperliquid?** Your API wallet has probably expired. Renew it in Hyperliquid (More → API), put the new key in Gunbot and restart.
 * **Kraken Futures pairs go collateral first:** `USD-SOL`, `USD-XBT`. With `SOL-USD` the bot trades but never sees the position. The sidebar shows `⚠️ Pair reversed` with the right name.
 * **Binance in Credits Trading Mode (EU)?** It works since v1.5.27: the free margin is read from BNFCR.
-* **Holding positions for days?** Funding paid is now recovered at the close on Hyperliquid, dYdX v4 and AsterDex. Keep an eye on `📊 Cum. Funding`: red means the close still has funding to recover.
+* **Holding positions for days?** Funding paid is now recovered at the close on Hyperliquid, dYdX v4, AsterDex and Binance Futures. Keep an eye on `📊 Cum. Funding`: red means the close still has funding to recover.
 * **Many below-entry partials?** Set True Cost Basis Max Distance to `25`, so the True Cost can never drift out of reach.
 * **Getting shorts at the low of a pullback?** Try Shadow Entry on one pair. Fewer entries, better prices.
 
