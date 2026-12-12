@@ -5,22 +5,48 @@
 
 ---
 
-## 🆕 What's New in v1.5.25
+## 🆕 What's New in v1.5.28
 
-*This documentation was refreshed in November 2026 for v1.5.25. The previous revision covered v1.5.19. Older highlights are kept below the new list.*
+*This documentation was refreshed in December 2026 for v1.5.28. The previous revision covered v1.5.25. Older highlights are kept below the new list.*
 
-**🧮 Risk management for the whole account (v1.5.25)**
+**💸 Funding now counts in your profit (v1.5.28)**
+* **[Funding paid is recovered at the close](#-funding-paid-is-recovered-at-the-close-v1528)**: a position held for hours or days pays funding. The close in profit (Minimum Profit, Gain and trailing) now also covers the funding paid since the position opened, so a "profitable" close no longer ends as a net loss. Funding received never makes the close earlier, and the stop loss does not change. Hyperliquid, dYdX v4 and AsterDex.
+* **Hyperliquid funding direction fixed**: funding paid was counted as a gain and funding received as a cost. The profit now subtracts what you paid and adds what you received, and the `📊 Cum. Funding` tile shows paid in red and received in green.
+* **Binance Futures funding in the log**: the real funding paid or received since the position opened is written to the log as `[BN_FUNDING]`. Information only for now: the close does not use it yet on Binance.
+
+**🎯 Better timing for entries and adds (experimental)**
+* **[Shadow Entry](#-shadow-entry-experimental)**: waits for a better price before a new entry, so shorts open nearer the top and longs nearer the bottom. Fewer entries.
+* **[Confluence Scale-In Gate](#-scale-in-pyramiding-into-winners)**: when the market trend runs strongly against your position, Scale-In only adds while the position is in profit.
+* **Partials come before Scale-In**: a Scale-In add never fires before the newest entry has reached its partial close target, so the position trims first and then adds again.
+* **DCA after Scale-Ins**: after a partial close followed by Scale-In adds, the DCA follows the newest entries, exactly as the `Next Re-Long / Re-Short` line on the chart shows.
+
+**🛡️ Risk and position management (v1.5.28)**
+* **[Risk Budget stop grows with DCA](#-risk-per-trade--auto-size)**: with Risk Per Trade on, DCA and Scale-In no longer pull the stop closer to price. The stop grows with the position and keeps the same price distance as the first entry.
+* **[True Cost Basis Max Distance](#-true-cost-basis-max-distance-v1528)**: if the True Cost drifts too far from the exchange entry after many below-entry partials, it starts fresh from the exchange entry, so the position can actually reach its close again.
+
+**🛠️ Fixes and improvements since v1.5.25**
+* **Rejected closes on Hyperliquid are never treated as filled**: every close (not only Kill Position) that Hyperliquid rejects, for example with an expired API wallet, is reported as rejected and retried. The position keeps its state and the Circuit Breaker no longer counts a profit that never happened.
+* **Binance Credits Trading Mode (EU)**: accounts that show their free margin in BNFCR no longer get every entry blocked with "Margin insufficient".
+* **Kraken Futures**: a red `⚠️ Pair reversed` line in the sidebar when the pair is written the wrong way round (use `USD-SOL`, not `SOL-USD`), and no repeated entries when Kraken fills an order before Gunbot shows the position.
+* **True Cost matches the exchange quantity**: a tiny leftover smaller than one lot no longer stays in the True Cost forever.
+* **No false `UNEXPLAINED FLAT` with many pairs**: the bot's own closes are recognized again however many pairs you run.
+* **Steadier OrderFlow reading on 5m and faster charts**: the calibration keeps a longer market memory and reacts less to short-lived noise.
+* **[Clearer Total Capital and Trade Size help](#-total-capital-vs-trade-size)**: the editor now says clearly that Total Capital is real money (margin) and Trade Size is leveraged size (notional), with worked examples.
+
+---
+
+**🧮 Risk management for the whole account (v1.5.22 – v1.5.24)**
 * **[Risk Budget](#-risk-budget--account-wide-risk-control)** — one shared daily and weekly loss budget for **all pairs on the exchange**. A fresh entry that does not fit is reduced or blocked, and the 🚦 Entry Gate tile shows `BLOCKED BY RISK BUDGET`. Exits, trailing, Kill Position and DCA are never blocked. Start in `monitor` mode to see what it would do without changing anything.
-* **[Risk Per Trade & Auto Size](#-risk-per-trade--auto-size)** — set the maximum loss per position as a % of your capital. The Kill Position hard stop becomes exactly that amount, and Auto Size sizes every entry from the pair's own volatility, so each pair risks the same. Since v1.5.25 DCA, rebuys and Scale-In of that position also take the auto entry as their base.
+* **[Risk Per Trade & Auto Size](#-risk-per-trade--auto-size)** — set the maximum loss per position as a % of your capital. The Kill Position hard stop becomes exactly that amount, and Auto Size sizes every entry from the pair's own volatility, so each pair risks the same. Since v1.5.24 DCA, rebuys and Scale-In of that position also take the auto entry as their base.
 * **[Kill Position ATR Timeframe](#kill-position-mode)** — the ATR behind the Kill Position stop, trail and take profit can follow the trading period, the long period or the daily candle. Wider, steadier stops for positions held for hours or days.
 
-**🏄 Built for trends and swings (v1.5.25)**
+**🏄 Built for trends and swings (v1.5.24)**
 * **[Trailing Only Full Close](#-trailing-only-full-close)** — the Kill Position trail becomes the only full close in profit. No fixed close at Minimum Profit capping your winners: it arms at Target ROE, follows the move and never closes below break-even plus fees.
 * **[Confluence Flip Exit](#-confluence-flip-exit)** — once in profit, close the position when the Confluence Score turns against it, without waiting for the OrderFlow exit signal.
 * **Wider trailing limits for swing trading** — Trailing (%) up to 10%, Max Dynamic Trail up to 15% and KP ATR Trail Distance Multiplier up to 12.
 * **[Swing recipe](#-recipe-trend--swing-setup)** with the three features together.
 
-**🛠️ Fixes and improvements since v1.5.19**
+**🛠️ Fixes and improvements in v1.5.20 – v1.5.25**
 * **Native stop counts for the Circuit Breaker** — closes by the Exchange Safety Net stop loss or take profit on Hyperliquid are now added to the daily result (Circuit Breaker and Risk Budget).
 * **Kill Position detects a rejected close on Hyperliquid** — for example with an expired API wallet. The close is retried on the next tick with a red notification, instead of waiting 10 minutes.
 * **Buy Cooldown also counts from the last partial close** — no more buying back the slice you just sold a few seconds later.
@@ -580,6 +606,31 @@ Hover the tile to see how long ago the guard last blocked an entry and how many 
 
 ---
 
+### 👻 Shadow Entry (Experimental)
+
+*Don't sell the low of a pullback. Don't buy the top of a bounce.*
+
+OrderFlow entries follow the flow. Sometimes that means a new short opens at the low of a pullback right before price bounces, or a long opens at a local top.
+
+**Shadow Entry** (*Experimental & Logging* tab, off by default) makes a fresh entry wait. Before a new **short**, the bot follows an imaginary **long** from the current price. The real short only opens once that imaginary long would have closed with your **Minimum Profit**, so price has already moved up and the short starts nearer the top. Longs work the other way round.
+
+* Only **fresh entries** wait. Rebuys and DCA of an open position are not affected.
+* Expect **fewer entries**, at better prices.
+* Your normal entry rules still apply on top.
+
+**Sidebar:**
+
+```text
+👻 Shadow entry    waiting virtual          ← the imaginary opposite trade has just started
+👻 Shadow entry    WAIT vLONG 0.12% / 0.30% ← it has made 0.12% of the 0.30% it needs, entry held back
+👻 Shadow entry    OK vLONG 0.31% / 0.30%   ← target reached, the short may open on the next signal
+👻 Shadow entry    n/a                      ← a position is open, nothing to wait for
+```
+
+The log shows `OF ENTRY blocked by Shadow Entry` while it holds an entry back.
+
+> **Tip:** try it on one pair first. It shines in ranges with sharp pullbacks. In a strong one-way trend it can make you wait longer.
+
 ### 🚦 Entry Gate — Why Isn't It Entering?
 
 Every fresh entry has to pass several gates: GA warmup, session hours, S/R proximity and bias, trap guard, tape confirmation, absorption, volume, momentum, chop and, when enabled, the Confluence Entry Gate. When several protections are active it can be hard to tell which one is holding the bot back.
@@ -904,7 +955,7 @@ The fourth pair wants to enter with $20 of risk. Only $15 fit, so the entry is *
 * **Calmer pairs** get **larger** entries, **volatile pairs** get **smaller** ones. Every pair risks the same dollars.
 * Never below **Min Notional**, never above **CAPITAL**.
 * It replaces Trading Limit, Compound and Win Streak **on the entry**.
-* **Since v1.5.25**, DCA, rebuys and Scale-In of that position take the auto entry size as their base, and their own multipliers still apply. The max loss per position stays at Risk Per Trade, so each add brings the stop closer in price. Positions opened before the update keep the Trading Limit until they close.
+* **Since v1.5.24**, DCA, rebuys and Scale-In of that position take the auto entry size as their base, and their own multipliers still apply. Positions opened before that update keep the Trading Limit until they close.
 * Right after a start, until enough volatility data is loaded, the entry uses your Trading Limit and the log says so.
 
 **Requirements:** Risk Budget = `enforce`, Kill Position **on**, Risk Per Trade % above 0. Add Risk Auto Size for the volatility-based size. In `monitor` mode the values are only shown.
@@ -918,6 +969,18 @@ USDC-HYPE   volatile     ≈ $300                      $20
 ```
 
 Both positions lose at most $20 at the Kill Stop. With a fixed Trade Size of $500 on both, the HYPE trade would risk far more than the BTC one.
+
+**The stop grows with DCA and Scale-In (v1.5.28)**
+
+Risk Per Trade is the max loss of the **entry**. When DCA, rebuys or Scale-In add to the position, the stop grows with it and stays at the **same price distance** as the entry. Before v1.5.28 the stop stayed at the same dollar amount, so every add pulled it closer to price, and a normal move could hit the stop right when the DCA should have worked.
+
+```text
+HYPE long, Risk Per Trade $20
+Entry       $300 position   →  stop at -$20   (a move of about 6.7% against you)
+After DCA   $600 position   →  stop at -$40   (still about 6.7% away)
+```
+
+The account-wide Risk Budget counts the real risk of each open position, so the extra risk of the DCA is included in your daily and weekly limits.
 
 **Sidebar:**
 
@@ -1235,7 +1298,33 @@ Wick Magic Futures v1.2.7 adds **native, real-time Funding Rate monitoring** for
 🟢 Green — Positive rate. The perp trades above spot: longs pay shorts.
 🔴 Red — Negative rate. The perp trades below spot: shorts pay longs.
 
-> **Note on Cumulative Funding:** Hyperliquid and dYdX v4 expose the cumulative funding paid/received **since the current position was opened**. This is displayed in the sidebar as `Cum. Funding` and shows whether funding has been a net positive or negative contributor to your position PnL. On Binance Futures, this value is not available via the API — so `Cum. Funding` is not shown for Binance. AsterDex reports the **real** cumulative funding from its income history, which requires your API keys to be set up in Gunbot.
+> **Note on Cumulative Funding:** Hyperliquid and dYdX v4 expose the cumulative funding paid/received **since the current position was opened**. This is displayed in the sidebar as `Cum. Funding` and shows whether funding has been a net positive or negative contributor to your position PnL: **red = paid, green = received**. On Binance Futures the tile is not shown; since v1.5.28 the real funding since the open is written to the log as `[BN_FUNDING]` instead (information only, it needs your API key in Gunbot). AsterDex reports the **real** cumulative funding from its income history, which requires your API keys to be set up in Gunbot.
+
+### 💸 Funding Paid Is Recovered at the Close (v1.5.28)
+
+*A close "in profit" should really be in profit.*
+
+**The problem:** the close in profit used to look only at your entry price. On a position open for days, funding is paid at every settlement. A close at +0.5% could end as a net loss once that funding was counted.
+
+**What changed:** the full close in profit (**Minimum Profit**, **Gain** and **trailing**) now also covers the **funding paid since the position opened**. The target line on the chart moves with it.
+
+* **Funding received** never makes the close earlier. It simply stays in your pocket.
+* The **stop loss does not change**: Kill Position and the other protections work exactly as before.
+* **Automatic**, nothing to configure.
+* Works on **Hyperliquid**, **dYdX v4** and **AsterDex** (AsterDex needs your API keys in Gunbot). A Gunbot restart keeps counting from the open. Binance, Kraken and BYDFi do not report funding per position yet, so there the close works as before.
+
+**Example — ETH long held for 3 days**
+
+```text
+Position                 $2,000
+Minimum Profit           0.5%  →  close target before   +$10
+Funding paid since open  -$6
+Close target now         +$16 on price  →  +$10 left after the $6 of funding
+```
+
+Without this, the position would have closed at +$10 on price and kept only $4 after funding.
+
+> **Tip:** if you hold positions for days, check the `📊 Cum. Funding` tile. A red value tells you how much the close still has to recover.
 
 ---
 
@@ -1684,6 +1773,25 @@ Leverage:                           2–3
 
 ## 🔹 16. Futures Margin & Compound Profits
 
+### 💡 Total Capital vs Trade Size
+
+The two most important fields, and the most often confused:
+
+| Field | What it is | Real money? |
+| --- | --- | --- |
+| **Total Capital** | The most of **your own wallet money (margin)** this pair can use. | ✅ Yes, not leveraged |
+| **Trade Size Per Entry** | The size of **each single entry** as the exchange shows it (position value). | ❌ No, leveraged size (notional) |
+
+The bot never opens Total Capital at once. It opens entries of Trade Size one by one (first entry, DCA, re-entries) and stops adding when the position would use more margin than Total Capital.
+
+**Example: 1,000 USDT wallet, Leverage 5, 5 pairs**
+
+```text
+Total Capital per pair     200      (1,000 / 5 pairs)
+Trade Size Per Entry       50       → each entry uses 50 / 5 = 10 USDT of real money
+Biggest possible position  200 × 5  = 1,000 USDT notional per pair
+```
+
 ### Native Exchange Telemetry & Funding
 
 Unlike Spot bots that guess your capital, Wick Magic Futures reads raw websocket data from exchanges like Hyperliquid, dYdX v4, Binance Futures, Kraken Futures and AsterDex. It knows your exact **Account Margin Usage**, **Unrealized PnL**, and **natively includes accumulated funding fees** directly into the ROE calculations. What you see is your true net profitability.
@@ -1737,7 +1845,7 @@ Trade Size adjusts automatically based on cumulative realized PnL. Every time a 
 * The **first DCA** of a cycle or a **losing close** (Kill Position, Liquidation Guard, stop) sends it back to the base Trade Size. After a DCA it can step up again on the next profitable close.
 * Only the **entry** grows. DCA and re-buys keep their normal size.
 * Long and short keep their own streak.
-* **Capped at 2× the Trade Size** (v1.5.25). Changing the Trade Size sends the streak back to the base. **CAPITAL** still caps the exposure.
+* **Capped at 2× the Trade Size** (v1.5.24). Changing the Trade Size sends the streak back to the base. **CAPITAL** still caps the exposure.
 * When it is on, it **replaces Compound Profits** for the entry size.
 
 ```text
@@ -1876,6 +1984,21 @@ When **Allow Partial Close Below Entry** is on and a True Cost is being tracked,
 * It survives Gunbot's own state reverts and restarts.
 * On full position close, it resets automatically.
 
+### 🎯 True Cost Basis Max Distance (v1.5.28)
+
+After many below-entry partials taken at a loss, the True Cost of what is left can drift so far from price that the position would almost never reach its close. Example: a HYPE short with the exchange entry at 62 and a True Cost of 40. The short would need HYPE to fall to 40 before it could close.
+
+**True Cost Basis Max Distance %** (Profit Taking Settings tab, next to Allow Partial Close Below Entry) sets a limit. When the True Cost moves more than this % away from the exchange entry **against the position** (above the entry for a long, below it for a short), it is dropped and the position starts fresh from the **exchange entry**.
+
+* Losses already taken by earlier partials **stay as realized losses**. Nothing is hidden, the position simply gets a reachable target again.
+* Needs **Allow Partial Close Below Entry** on.
+* `0` = off (default). **Recommended for crypto: `25`.**
+
+```text
+HYPE short   exchange entry 62.00   True Cost 40.00   (35% away)
+Max Distance 25  →  True Cost back to 62.00, the short can close near its entry again
+```
+
 **Manual recovery override:** the editor field **True Cost Basis (auto)** is only for emergencies. Leave it at `0` for normal use. Set it only if the pair state was lost in the middle of a cycle. A value more than 15% away from the current entry is ignored, and it is used for one cycle only. Never copy it to other pairs.
 
 ### What You See
@@ -1923,6 +2046,8 @@ You can map this to the Period TF, Long TF, or Daily TF, and fine-tune the spaci
 
 **The DCA ladder never freezes after a bounce.** A DCA normally has to land at a better price than your previous order. Earlier versions stopped the ladder for good the first time price bounced slightly and one order landed a bit worse than the last. Now a re-entry that is priced worse than the previous order is still allowed, as long as price remains **on the losing side of your overall average entry**. In other words: if averaging in still makes sense, the ladder keeps working. With below-entry partials on, "your average entry" means the **True Cost** of the position, so re-entries keep recycling lots after partials too.
 
+**DCA after Scale-Ins:** after a partial close followed by Scale-In adds above it, the DCA follows the newest entries, as the `Next Re-Long / Re-Short` line on the chart already shows. No more dead zone between the old partial and the last add.
+
 **Kill Position DCA Guard:** with Kill Position enabled, an adverse DCA that would leave too little room before the Kill Stop is skipped. See [Kill Position DCA Guard](#-kill-position-dca-guard).
 
 **Restart & desync safety:** no DCA, rebuy or Scale-In is placed on the candle right after a restart, because the order history may still be incomplete. New entries without a position are not affected. If Gunbot stops receiving fills or candles (for example a dropped WebSocket), the strategy will not enter again on top of a filled order it cannot see yet, and pauses entries while candles are frozen.
@@ -1965,6 +2090,10 @@ Every Scale-In add must pass all of these:
 5. Optionally, **at least one partial close must have happened first**.
 
 **Scale-In: Allow While Underwater** (off by default) relaxes rule 1: it also allows an add on a favorable bounce while the position is still net negative overall, for example after an adverse DCA extended the position at a worse price. Scale-In and adverse DCA trigger on opposite moves from the last fill, so they take turns instead of competing. **Scale-In Max Adds** still caps it. Rule 2 (below the Target ROE) still applies.
+
+**Confluence Scale-In Gate** *(experimental, Experimental & Logging tab, off by default)* makes Allow While Underwater safer. While the **Confluence trend is strongly against your position** (strongly bearish for a long, strongly bullish for a short), Scale-In only adds while the position is **in profit**, never below your entry. When the market turns sideways or in your favor, Allow While Underwater works again. It uses **Confluence Min Score**. DCA and rebuys are not affected.
+
+**Partials come first.** With partial closes on, a Scale-In add never fires before the newest entry has reached its partial close target. The newest slice takes its partial first, and the next add counts from there, so the position trims on the way up instead of only growing.
 
 **Direction — a raw price rule**
 **Scale-In Direction** decides on which side of your **last order price** an add may trigger. It is a plain price direction, the same for Longs and Shorts:
@@ -2178,8 +2307,8 @@ Below are the key parameters configurable directly from the Gunbot GUI editor, o
 | Parameter | Default | Description |
 | --- | --- | --- |
 | **Strategy Preset** | `orderflow_scalp` | Choose a preset profile. Options: `orderflow_scalp`, `orderflow_scalp_fast`, `orderflow_institutional`, `orderflow_institutional_fast`, `hl_autopair`, `orderflow_krakenfutures_btc`, `orderflow_krakenfutures_btc_fast`, `orderflow_krakenfutures_full`, `orderflow_krakenfutures_full_fast`, `orderflow_binancefutures_btc`, `orderflow_binancefutures_btc_fast`, or `customized`. See Section 19 for a full comparison of what each preset changes. |
-| **Total Capital (USD)** | `1000` | Total **margin** budget this pair can use (not notional). Preserved across presets. For Kraken Futures with multi-collateral: set this to your total available margin value in USD. For BTC collateral presets (KF or BF): set this value in BTC — the strategy auto-converts to USD using the live BTC price. |
-| **Trade Size Per Entry (USD notional)** | `25` | Notional amount used for each individual entry. Actual margin used depends on leverage. For BTC collateral presets: set this value in BTC (e.g. 0.001) — auto-converted to USD notional. |
+| **Total Capital (USD)** | `1000` | Total **margin** budget this pair can use: real money, not leveraged. See [Total Capital vs Trade Size](#-total-capital-vs-trade-size). Preserved across presets. For Kraken Futures with multi-collateral: set this to your total available margin value in USD. For BTC collateral presets (KF or BF): set this value in BTC — the strategy auto-converts to USD using the live BTC price. |
+| **Trade Size Per Entry (USD notional)** | `25` | Leveraged size (notional) of each single entry, not real money. Margin used = Trade Size ÷ Leverage (50 at 5x = 10 of real money). For BTC collateral presets: set this value in BTC (e.g. 0.001) — auto-converted to USD notional. |
 | **Compound Profits** | `false` | Automatically adjusts Trade Size after each completed full close, in proportion to the realized PnL versus your Total Capital, the same on entries and DCAs. Hard floor at 25% of base value. |
 | **Warmup Sampling** | `true` | Blocks new Orderflow entries until enough GA calibration samples are collected (default 180 samples, roughly 15 hours on 5m candles). Re-entries on existing positions are never blocked. |
 | **Compound Profits (Classic TA)** | `false` | Same as Compound Profits but for the classic TA entry branch. |
@@ -2198,7 +2327,7 @@ Below are the key parameters configurable directly from the Gunbot GUI editor, o
 | **Open Positions Enabled** | `true` | Allow or disable opening new positions and increasing existing ones. |
 | **Close Positions Enabled** | `true` | Allow or disable closing positions. |
 | **Stop After Full Close** | `false` | After the position is fully closed, don't open a new one. |
-| **Entry Cooldown (candles)** | `3` | Minimum number of candles to wait between any two entries. Since v1.5.25 it also counts from the last partial close, so a slice is not bought back right after it was sold. |
+| **Entry Cooldown (candles)** | `3` | Minimum number of candles to wait between any two entries. Since v1.5.24 it also counts from the last partial close, so a slice is not bought back right after it was sold. |
 
 ### Trend & Direction
 
@@ -2382,6 +2511,7 @@ Below are the key parameters configurable directly from the Gunbot GUI editor, o
 | **Legacy Fast Partial Close** | `true` | Use the fast legacy partial close path (lot-by-lot immediate dispatch). |
 | **Partial Close: Orderflow Gate** | `false` | Decouple partial sell method from entry method — use OF exit gate for partial closes even when entries are classic TA. |
 | **Allow Partial Close Below Entry** | `false` | Close individual fills that are profitable even when price is below avg entry. Tracks True Cost Basis (TCB) automatically. See [Below-Entry Partial Close](#-below-entry-partial-close-soft-reduction). |
+| **True Cost Basis Max Distance %** | `0` | Needs Allow Partial Close Below Entry. If the True Cost moves more than this % away from the exchange entry against the position, the position starts fresh from the exchange entry. Losses already taken stay as realized losses. `0` = off. Recommended for crypto: `25`. |
 | **True Cost Basis (auto)** | `0` | Manual recovery override only. The strategy tracks the True Cost in the pair state and never writes it here. Leave at `0`; set it only after losing the pair state mid-cycle. Ignored if more than 15% away from the current entry, used for one cycle only. Never copy it to other pairs. |
 
 ### Limit Orders
@@ -2525,6 +2655,8 @@ Below are the key parameters configurable directly from the Gunbot GUI editor, o
 | **DCA TL Multiplier: ATR Sensitivity (Short)** | `0` | ATR mode, Short. Disabled by default. |
 | **DCA TL Multiplier: Max Multiplier** | `3` | Hard cap for any single DCA, in multiples of the Trade Size, in both modes. |
 | **Confluence Entry Gate** | `false` | Fresh entries only open when the Confluence Score backs their side (at least Min Score and above the other side). Rebuys and DCA are not affected. See Section 15. |
+| **Shadow Entry (OrderFlow, experimental)** | `false` | A fresh entry waits until an imaginary trade on the other side would have closed at Minimum Profit, so shorts open nearer the top and longs nearer the bottom. Fewer entries. Rebuys and DCA are not affected. See Section 9. |
+| **Confluence Scale-In Gate** | `false` | Only with Scale-In Allow While Underwater. While the Confluence trend is strongly against the position, Scale-In only adds in profit. Uses Confluence Min Score. DCA and rebuys are not affected. See Section 18. |
 | **Liquidation Map (Hyperliquid, experimental)** | `false` | Shows the nearest liquidation clusters above and below price in the sidebar and on the chart. Observe only. See Section 14. |
 | **Win Streak Trading Limit (%)** | `0` | Each cycle closed in profit raises the next entry by this % of the Trade Size, up to 2× the Trade Size. Back to base on the first DCA, a losing close or a change of Trade Size. Replaces Compound for the entry when on. `0` = off. See Section 16. |
 | **Strategy Nickname** | `Wick Magic Futures` | Display name shown in tournament and leaderboard stats. |
@@ -2539,7 +2671,8 @@ When you enable Orderflow Mode, the Gunbot sidebar replaces classic metrics with
 
 | Tile | Description |
 | --- | --- |
-| **🌊 OrderFlow Fut 1.5.25** | Strategy version and active branch: `LONG` / `SHORT` |
+| **🌊 OrderFlow Fut 1.5.28** | Strategy version and active branch: `LONG` / `SHORT` |
+| **⚠️ Pair reversed** | Kraken Futures only, in red: the pair is written the wrong way round and the bot cannot see the position. Shows the right name, e.g. `use USD-SOL`. |
 | **ROC (annualized)** | Annualized return on capital since the pair started trading |
 | **🕯️ Heikin Color** | Current Heikin Ashi candle color: `green` / `red` |
 | **🕒 Days Trading** | How many days this pair has been running |
@@ -2602,6 +2735,7 @@ When you enable Orderflow Mode, the Gunbot sidebar replaces classic metrics with
 | **📈 Scale up** / **📉 Scale down** | Target price for the next Scale-In add. `⏳ IN ZONE` when the add can fire, `⏳ waiting profit` when price is at the trigger but the position is not yet in the profit window, `🔒 LOCKED (trail armed)` once the trail has armed. |
 | **🏗️ S/R gate** | `ON (±x%)` with proximity, `PROXIMITY OFF` when the S/R Proximity Gate is switched off, or `OFF` |
 | **🧭 Confluence gate** | Only with Confluence Entry Gate on: `OK (bull/bear)` / `BLOCK (bull/bear)` / `warming` |
+| **👻 Shadow entry** | Only with Shadow Entry on: `waiting virtual` / `WAIT vLONG 0.12% / 0.30%` / `OK …` / `n/a` while a position is open |
 | **🏗️ S/R zone** | DCA count vs max at the active S/R level (e.g. `1/2`) |
 | **🔄 S/R DirExit** | `OFF` / `ON · all` (no position) / `ARMED · 1D` (position open, watching, with the timeframe it reacts to) |
 | **🐋 Absorption** | Institutional absorption detection: `ON` / `OFF` |
@@ -2646,7 +2780,7 @@ When you enable Orderflow Mode, the Gunbot sidebar replaces classic metrics with
 | --- | --- |
 | **📌 Mark Price** | Live mark price from the exchange (**Oracle Price** on dYdX v4) |
 | **💸 Funding Rate** | Live funding rate per settlement period. 🟢 Green = positive (longs pay shorts). 🔴 Red = negative (shorts pay longs). On AsterDex the tile also shows the symbol's settlement interval. |
-| **📊 Cum. Funding** | Cumulative funding paid or received since the position opened (Hyperliquid, dYdX v4 and AsterDex). |
+| **📊 Cum. Funding** | Cumulative funding since the position opened (Hyperliquid, dYdX v4 and AsterDex). Red = paid, green = received. Funding paid is recovered by the close in profit (v1.5.28). |
 | **🔮 Next Funding Est.** | Predicted next period funding rate (Kraken Futures only) |
 | **⏰ Next Funding** | Countdown to the next funding settlement |
 | **🛡️ Funding Guard** | `✅ OK (44.0% RECV)` / `🚫 BLOCKED (342.0% PAY)`: current annualized rate and whether your side pays (`PAY`) or receives (`RECV`). Only shown when the guard is enabled. |
@@ -2781,6 +2915,11 @@ The bot is managing an open SHORT position, automatically scaling its base size 
 * **Trailing Only Full Close is for trending markets.** In a range, the fixed close at Minimum Profit takes more small wins. Try it on one pair first and compare.
 * **Swing settings pay funding.** A position held for days pays (or receives) funding at every settlement. Check the funding tile before you switch a pair to the swing recipe.
 * **See `ORDER_REJECTED` on Hyperliquid?** Your API wallet has probably expired. Renew it in Hyperliquid (More → API), put the new key in Gunbot and restart.
+* **Kraken Futures pairs go collateral first:** `USD-SOL`, `USD-XBT`. With `SOL-USD` the bot trades but never sees the position. The sidebar shows `⚠️ Pair reversed` with the right name.
+* **Binance in Credits Trading Mode (EU)?** It works since v1.5.27: the free margin is read from BNFCR.
+* **Holding positions for days?** Funding paid is now recovered at the close on Hyperliquid, dYdX v4 and AsterDex. Keep an eye on `📊 Cum. Funding`: red means the close still has funding to recover.
+* **Many below-entry partials?** Set True Cost Basis Max Distance to `25`, so the True Cost can never drift out of reach.
+* **Getting shorts at the low of a pullback?** Try Shadow Entry on one pair. Fewer entries, better prices.
 
 ---
 
@@ -2794,3 +2933,12 @@ The bot is managing an open SHORT position, automatically scaling its base size 
 * Upgrade to Defi from Pro License – $100 → [Purchase here](https://checkout.gunbot.com/crazymop/promoProToDefi)
 
 🔑 Grab Gunbot Unlimited Subscription at [gunbot.com](https://checkout.gunbot.com/crazymop/unlimitedMonthly)
+
+### Configure the exchange that executes your orders
+
+Use the Gunbot setup guide for the exchange where your orders are placed, not necessarily the exchange that supplies your signals. For example, if you read Binance market data but execute on Hyperliquid, follow the Hyperliquid guide for order execution.
+
+- [Hyperliquid setup](https://www.gunbot.com/support/docs/exchange-setup/api-keys/hyperliquid-api-configuration/)
+- [Aster Futures setup](https://www.gunbot.com/support/docs/exchange-setup/api-keys/aster-api-configuration/)
+- [dYdX v4 setup](https://www.gunbot.com/support/docs/exchange-setup/api-keys/dydx-v4-api-configuration/)
+- [Binance Futures setup](https://www.gunbot.com/support/docs/exchange-setup/api-keys/binance-futures-api-key-creation/)
