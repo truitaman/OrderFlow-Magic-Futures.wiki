@@ -192,7 +192,7 @@ This means on `ETH-USD` the GA might settle on `buyTh: 0.52` while on `BTC-USD` 
 - `🔴 Sell threshold` — the GA's current calibrated exit level.
 
 **Warmup Sampling**
-When you add a brand new pair, the GA starts with zero samples. By default, **Warmup Sampling** is enabled — this blocks new orderflow entries until enough calibration samples have been collected (default 180 samples, roughly 15 hours on 5m candles). This ensures your very first trade fires with properly calibrated thresholds, not blind guesses.
+When you add a brand new pair, the GA starts with zero samples. By default, **Warmup Sampling** is enabled — this blocks new orderflow entries until enough calibration samples have been collected (default 180 samples, one per candle: about 15 hours on 5m candles, 45 hours on 15m). This ensures your very first trade fires with properly calibrated thresholds, not blind guesses. Samples are saved with the pair, so a Gunbot restart does not start the count again. The `🧬 GA samples` tile shows the progress.
 
 ---
 
@@ -369,13 +369,13 @@ Weekends are usually thin and spoof-prone, so they have their own setting:
 *Trade on Hyperliquid. Read the market on binance Futures. Best of both worlds.*
 
 **The Problem: Not All Exchanges Are Equal**
-Hyperliquid is an exceptional execution venue — low latency, deep liquidity, and native cross-margin Futures. But it does not expose a Public Trade History (PTH) endpoint via its public API. This is a real limitation for OrderFlow: without tape data, the GA trains only on order book imbalance, losing the second confirmation layer that filters out spoofed bids and fake walls.
+Hyperliquid, dYdX v4, Binance Futures, Kraken Futures and AsterDex all give live tape (PTH), so on those exchanges you do not need a Signal Pair. It is useful when the pair you trade is thin (low volume, few trades) and a more liquid market of the same coin gives a cleaner signal, or on an exchange without tape. Check the `🔬 PTH trades` tile: if it shows trades without the 📡 icon, the tape comes from your own pair.
 
 **Signal Pair** and **Signal Exchange** solve this permanently. They let you point the OrderFlow engine at a completely different pair and exchange as its **data source**, while the actual trades still execute on your configured futures exchange.
 
 **How it works**
 1. You configure `Signal Pair: USDT-ETH` and `Signal Exchange: binanceFutures`.
-2. On every strategy tick, the bot reads the **live order book** and **PTH tape** from binance's `USDT-ETH` market via Gunbot's internal ledger.
+2. On every strategy tick, the bot reads the **live order book** and **PTH tape** from Binance Futures' `USDT-ETH` market via Gunbot's internal ledger.
 3. All signal calculations — imbalance score, GA calibration, trap detection, iceberg detection — run against binance data.
 4. The resulting buy/sell signal is applied to your Hyperliquid `USD-ETH` position.
 
@@ -385,6 +385,8 @@ You get the full two-layer OrderFlow signal (OB + PTH) with the execution qualit
 - The signal pair **must be cycling in Gunbot** on the source exchange. The strategy fetches its data from Gunbot's internal ledger, which is only populated for active pairs. A dedicated cycling pair or a second active pair on the same Gunbot instance both work.
 - If Signal Exchange is left empty, the bot defaults to the same exchange as the trading pair. This is useful for same-exchange signal routing (e.g., read a more liquid pair's OB to gate a low-cap pair on the same DEX).
 - If both parameters are empty, the feature is fully disabled. Zero code path change, zero regression on existing configurations.
+- **Signal Exchange** is the Binance Futures exchange: `binanceFutures` or `binancefutures`, upper or lower case doesn't matter. `binance` is Binance Spot, a different market.
+- The source pair only has to cycle. Set **Open Positions Enabled** to `false` on it and it never opens a trade.
 
 **Same-Exchange Mode**
 Signal Pair also works within the same exchange. For example, if you trade a low-volume altcoin futures pair but want to use a more liquid pair's order book as the signal source, the same config applies with Signal Exchange left empty. The key requirement remains: the signal pair must be cycling.
@@ -683,12 +685,14 @@ This means on a volatile pair like USDT-ZEC with a high ATR, the stop is natural
 | Value | Use it for |
 | --- | --- |
 | `period` | Default, same as before: the pair's own candle period (e.g. 5m). Tight stops for scalping. |
-| `long` | The long period (e.g. 4h). Wider and steadier stops for positions held for hours. |
+| `long` | The long period (Period Long of your preset: 1h on the `_fast` presets, 4h on the others). Wider and steadier stops for positions held for hours. |
 | `daily` | Daily candles. The widest stop, for multi-day holds. |
 
 Whatever you choose, the same value drives the engine, the chart lines, the sidebar, the DCA Guard and the native stop of the Exchange Safety Net, so all of them always show the same level.
 
 **USD and ATR together.** In ATR mode, **Kill Position Loss (USD)** still acts as a **safety floor**: the hard stop uses whichever is larger, the ATR threshold or this USD value. A quiet, low-volatility stretch can therefore never shrink your stop below the minimum you set.
+
+**Kill Position Loss** accepts decimals (e.g. `0.5`). `0` is not allowed: it is read as the default `100`. With a small trade size use a small floor (e.g. `0.5`) so the ATR distance decides the stop. The stop is measured from your **average entry**, so after a DCA it moves with it. The native stop of the Exchange Safety Net follows the same level in ATR mode.
 
 **Example — USDT-ZEC on Binance Futures (ATR Mode):**
 
@@ -1783,6 +1787,19 @@ Leverage:                           2–3
 
 > Swing settings hold positions for hours or days: funding is paid on every settlement. Keep an eye on the 💸 Funding Rate tile and consider the Funding Rate Guard.
 
+### 🧪 Recipe: 15m OrderFlow with DCA
+
+A starting point for 15-minute entries with DCA, e.g. `orderflow_institutional_fast`:
+
+* **Kill Position Mode:** `ATR`
+* **KP ATR Timeframe:** `long`
+* **KP ATR Hard Stop Multiplier:** `3`
+* **Kill Position Loss (USD):** `0.5`
+* **Kill Position DCA Guard (%):** `50`
+* **Re-Entry DCA: Auto Spread** on, with the same timeframe.
+
+The stop sits behind the first DCAs. Check the Kill line on the chart before going live.
+
 ---
 
 ## 🔹 16. Futures Margin & Compound Profits
@@ -2058,6 +2075,8 @@ Instead of guessing fixed percentage drops for your DCA (Re-Entry DCA Spread), W
 
 You can map this to the Period TF, Long TF, or Daily TF, and fine-tune the spacing with **Re-Entry ATR Multiplier**.
 
+**How far is the next DCA?** With **Re-Entry DCA: Auto Spread** on, the distance from your last order is **Re-Entry ATR Multiplier × ATR** of the timeframe set in **Re-Entry DCA: Auto Spread Timeframe** (`long` = Period Long, e.g. 1h on `orderflow_institutional_fast`). The `📉 Next DCA` tile in the sidebar shows the exact price.
+
 **The DCA ladder never freezes after a bounce.** A DCA normally has to land at a better price than your previous order. Earlier versions stopped the ladder for good the first time price bounced slightly and one order landed a bit worse than the last. Now a re-entry that is priced worse than the previous order is still allowed, as long as price remains **on the losing side of your overall average entry**. In other words: if averaging in still makes sense, the ladder keeps working. With below-entry partials on, "your average entry" means the **True Cost** of the position, so re-entries keep recycling lots after partials too.
 
 **DCA after Scale-Ins:** after a partial close followed by Scale-In adds above it, the DCA follows the newest entries, as the `Next Re-Long / Re-Short` line on the chart already shows. No more dead zone between the old partial and the last add.
@@ -2224,7 +2243,7 @@ Same 15-minute entry candle as Institutional, but with **1-hour trend context**.
 
 Built for Hyperliquid traders who run **several pairs at once** with Gunbot AutoConfig rotation. It starts from the Scalp profile (5-minute entries with 4-hour trend context) and adds stricter margin discipline, so that five simultaneous pairs cannot overextend your account:
 
-* **Max DCA Trades: 1** per position instead of 2.
+* **Max DCA Trades: 1** per position instead of 2 (classic TA mode only; in OrderFlow mode re-entries are limited by **Max Re-Entries per S/R Level** and **Total Capital**).
 * **Smart Capital ON**, with an earlier 85% usage threshold.
 * **Funding Rate Guard in New Entries Only mode.** It blocks new positions during extreme funding but never abandons a position that is already open.
 * **Institution Hours OFF**, because rotating pairs would otherwise be cut out of session.
@@ -2295,7 +2314,7 @@ The table below shows the **key differences** between each profile. All other se
 | **Min Trail (%)** | 0.3 | 0.2 | 0.4 | 0.3 | 0.3 | 0.3 | 0.2 | 0.3 | 0.2 | 0.3 | 0.2 |
 | **Max Trail (%)** | 2 | 1.5 | 3 | 2 | 2 | 2 | 1.5 | 2 | 1.5 | 2 | 1.5 |
 | **DCA Drop (%)** | 1 | 0.75 | 1.5 | 1 | 1 | 1 | 0.75 | 1 | 0.75 | 1 | 0.75 |
-| **Max DCA Trades** | 2 | 2 | 1 | 1 | 1 | 2 | 2 | 2 | 2 | 2 | 2 |
+| **Max DCA Trades** (TA mode only, not used by OrderFlow) | 2 | 2 | 1 | 1 | 1 | 2 | 2 | 2 | 2 | 2 | 2 |
 | **Entry Cooldown** | 2 | 2 | 5 | 4 | 2 | 2 | 2 | 2 | 2 | 2 | 2 |
 | **Institution Hours** | OFF | OFF | ON | ON | OFF | OFF | OFF | OFF | OFF | OFF | OFF |
 | **Dump/Pump Protect** | OFF | OFF | ON | ON | OFF | OFF | OFF | OFF | OFF | OFF | OFF |
@@ -2324,7 +2343,7 @@ Below are the key parameters configurable directly from the Gunbot GUI editor, o
 | **Total Capital (USD)** | `1000` | Total **margin** budget this pair can use: real money, not leveraged. See [Total Capital vs Trade Size](#-total-capital-vs-trade-size). Preserved across presets. For Kraken Futures with multi-collateral: set this to your total available margin value in USD. For BTC collateral presets (KF or BF): set this value in BTC — the strategy auto-converts to USD using the live BTC price. |
 | **Trade Size Per Entry (USD notional)** | `25` | Leveraged size (notional) of each single entry, not real money. Margin used = Trade Size ÷ Leverage (50 at 5x = 10 of real money). For BTC collateral presets: set this value in BTC (e.g. 0.001) — auto-converted to USD notional. |
 | **Compound Profits** | `false` | Automatically adjusts Trade Size after each completed full close, in proportion to the realized PnL versus your Total Capital, the same on entries and DCAs. Hard floor at 25% of base value. |
-| **Warmup Sampling** | `true` | Blocks new Orderflow entries until enough GA calibration samples are collected (default 180 samples, roughly 15 hours on 5m candles). Re-entries on existing positions are never blocked. |
+| **Warmup Sampling** | `true` | Blocks new Orderflow entries until enough GA calibration samples are collected (default 180 samples, one per candle: about 15 hours on 5m candles, 45 hours on 15m). Re-entries on existing positions are never blocked. |
 | **Compound Profits (Classic TA)** | `false` | Same as Compound Profits but for the classic TA entry branch. |
 | **Min Notional (USD)** | `0` | Minimum USD notional for OrderFlow entries and re-entries. With Compound on, a compounded size below it is raised to it; otherwise orders below it are blocked and logged instead of being sent to the exchange. When set, it is also the minimum size for closes and partials, and positions below it are treated as dust. A full close is never blocked. Set to your exchange minimum. Recommended `11` on Hyperliquid. `0` disables. |
 | **Futures Exchange** | `hyperliquid` | Select the futures exchange: `hyperliquid`, `dydx`, `binancefutures`, `krakenFutures`, `bydfi`, `asterfutures`. Tells the strategy which adapter to use for reading native position data. If it is missing it is filled from the pair's Gunbot exchange, and on a mismatch the pair's real exchange is used (with a one-time warning). |
@@ -2649,7 +2668,7 @@ Below are the key parameters configurable directly from the Gunbot GUI editor, o
 | **DCA Drop (%)** | `1` | Required price drop % before DCA fires. Range: 0.1–10%. |
 | **DCA Zone Threshold (%)** | `0.5` | Dead-zone around DCA level to avoid micro-entries. Range: 0.1–5%. |
 | **DCA Aggressive Range (%)** | `3` | DCA spread range for aggressive mode. Range: 1–15%. |
-| **Max DCA Trades** | `2` | Maximum DCA trades allowed. Range: 0–10. |
+| **Max DCA Trades** | `2` | Maximum DCA trades allowed. **Classic (TA) mode only.** In OrderFlow mode re-entries are limited by **Max Re-Entries per S/R Level** and by **Total Capital**. Range: 0–10. |
 | **RSI DCA Max Level** | `60` | RSI must be below this for DCA to fire. Range: 30–80. |
 | **Force DCA Always On** | `false` | Bypass DCA cooldowns and conditions. |
 | **DCA Freeze Threshold (%)** | `0` | Freeze DCA entries if price drops below this % from entry. Range: 0–3%. |
@@ -2899,7 +2918,7 @@ The bot is managing an open SHORT position, automatically scaling its base size 
 * **Smart S/R Bias + S/R Confluence is the ultimate entry filter.** Confluence gates *where* to enter, Bias gates *which direction*. Together they ensure you're always trading the right side of the right zone — not guessing.
 * **Auto-ATR DCA is your friend.** In derivatives, fixed percentages (like 1%) mean nothing when BTC moves 5% in an hour. Use Re-Entry DCA: Auto Spread mapped to the `long` (4h) timeframe to ensure your DCA net is cast at realistic volatility extremes.
 * **Start with `orderflow_scalp`** on major pairs (BTC, ETH, SOL). These have the thickest order books, giving the GA the best training data.
-* **On Hyperliquid, always configure a Signal Pair.** HL doesn't expose PTH in all pairs. Point Signal Pair to the equivalent pair on Binance Futures for full two-layer confirmation. The signal pair just needs to be cycling with Wick Magic Futures — a second Gunbot instance or a second active pair on the same instance both work.
+* **Signal Pair is optional.** Hyperliquid has its own tape. Use a Signal Pair only for thin pairs (few trades in the `🔬 PTH trades` tile), pointing to the same coin on a more liquid market, e.g. Binance Futures. The signal pair just needs to be cycling with Wick Magic Futures — a second Gunbot instance or a second active pair on the same instance both work.
 * **Kill Position is a safety net, not a strategy.** Set Kill Position Loss (USD) at a level you'd genuinely accept as a max loss, not as a micro stop-loss. It closes at market. Reserve it for black swan protection, not normal DCA management.
 * **Institutional Trend Mode + AUTO works best on slow timeframes.** On `long` (4h) TF with `smacross`, direction flips once or twice a day at most. Combine with `orderflow_institutional` preset for a clean swing setup that only trades with the macro structure. If you want faster reactivity, try `orderflow_institutional_fast` — same session-aware logic but with 1-hour trend context.
 * **`emadual` is the recommended mode if you want capital protection in bear markets.** Set `Institutional Trend Timeframe: long` and `PERIOD_LONG: 240` (4h candles). The bot will only trade Long when both the daily EMA33 and the 4h EMA200 are below price — meaning both the macro and medium-term structure agree. In a bear market where SMA200 is still lagging bullish, the EMA33 daily reacts earlier and switches the bot to SHORT before the drawdown deepens. If you see `CONFLICT` in the sidebar, the two filters disagree — the bot will use SuperTrend as a tiebreaker and keep trading, but treat it as a signal to review your pair's macro context manually.
